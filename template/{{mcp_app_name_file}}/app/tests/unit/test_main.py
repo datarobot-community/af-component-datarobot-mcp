@@ -145,24 +145,19 @@ def run_main(monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
 def test_main_builds_the_server_with_the_user_extensions(run_main: Any) -> None:
     create = run_main()
 
+    # What the template needs from main.py. What a project sets its own way (the
+    # transport, which tools load, middleware, more folders, the banner) is not pinned.
     kwargs = create.call_args.kwargs
-    assert kwargs["transport"] == "streamable-http"
-    assert kwargs["load_native_mcp_tools"] is True
     assert kwargs["config_factory"].__name__ == "get_user_config"
     assert kwargs["credentials_factory"].__name__ == "get_user_credentials"
     assert isinstance(kwargs["lifecycle"], ServerLifecycle)
-    assert kwargs["additional_module_paths"] == [
-        (os.path.join(APP_DIR, "tools"), "app.tools"),
-        (os.path.join(APP_DIR, "prompts"), "app.prompts"),
-        (os.path.join(APP_DIR, "resources"), "app.resources"),
-        (os.path.join(APP_DIR, "routes"), "app.routes"),
-    ]
+    for folder in ("tools", "prompts", "resources", "routes"):
+        module_path = (os.path.join(APP_DIR, folder), f"app.{folder}")
+        assert module_path in kwargs["additional_module_paths"]
     # The handler goes to the loop the server serves on. Its name is compared: running
     # main.py as a script gives it its own copy of the function.
-    run_kwargs = create.return_value.run.call_args.kwargs
-    actual = (run_kwargs["show_banner"], run_kwargs["loop_exception_handler"].__name__)
-    expected = (True, handle_asyncio_exception.__name__)
-    assert actual == expected
+    handler = create.return_value.run.call_args.kwargs["loop_exception_handler"]
+    assert handler.__name__ == handle_asyncio_exception.__name__
     assert sys.excepthook.__name__ == "suppress_keyboard_interrupt_traceback"
 
 

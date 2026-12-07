@@ -193,7 +193,7 @@ async def test_invoice_total() -> None:
 
 ## Template updates
 
-`dr component update .datarobot/answers/drmcp-{{ mcp_app_name }}.yml` brings in a newer template. It merges the template's changes with the project's, and can only conflict in a file both changed. After an update, run `dr task run {{ mcp_app_name_file }}:test` and `dr task run {{ mcp_app_name_file }}:test-core`.
+`dr component update .datarobot/answers/drmcp-{{ mcp_app_name }}.yml` brings in a newer template. It merges the template's changes with the project's, and can only conflict in a file both changed. After an update, run `dr task run {{ mcp_app_name_file }}:test` and `dr task run {{ mcp_app_name_file }}:test-core`. A project made from template 11.14 or older needs the changes in `docs/datarobot-mcp/upgrading.md`.
 
 ## Read more
 
