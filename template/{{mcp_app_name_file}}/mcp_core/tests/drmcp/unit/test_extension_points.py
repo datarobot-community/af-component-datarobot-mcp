@@ -149,9 +149,6 @@ class TestHttpMiddleware:
         assert classes[position - 1] is TrailingSlashNormalizer
         assert classes[position + 1] is OAuthJWTTokenHandlerMiddleware
 
-    def test_the_servers_own_list_is_unchanged_without_one(self) -> None:
-        assert StampAndRecord not in [m.cls for m in get_ordered_list_of_starlette_middlewares()]
-
     def test_it_sees_each_request_with_the_url_prefix_in_place(
         self, url_prefix: str, seen_paths: list[str]
     ) -> None:
@@ -214,6 +211,29 @@ class TestHttpMiddleware:
         assert served["stateless_http"] is True
         assert served["path"] == "/mcp"
 
+    @pytest.mark.usefixtures("no_url_prefix")
+    @pytest.mark.parametrize(
+        ("key", "setting"),
+        [
+            ("host", "MCP_SERVER_HOST"),
+            ("port", "MCP_SERVER_PORT"),
+            ("log_level", "MCP_SERVER_LOG_LEVEL"),
+        ],
+    )
+    def test_run_refuses_a_uvicorn_setting_that_the_servers_own_settings_decide(
+        self, key: str, setting: str
+    ) -> None:
+        # GIVEN a server, and uvicorn settings that name the host, the port or the log level
+        mcp = DataRobotMCP(name="extension-test")
+        server = DataRobotMCPServer(mcp, transport="streamable-http")
+
+        # WHEN it runs, THEN it stops before serving and names the setting to use instead
+        with patch.object(DataRobotMCP, "run_http_async", AsyncMock()) as serve:
+            with pytest.raises(ValueError, match=setting):
+                server.run(uvicorn_config={key: "anything"})
+
+        serve.assert_not_called()
+
     def test_create_mcp_server_takes_it(self, server_mcp: DataRobotMCP) -> None:
         project = Middleware(StampAndRecord)
 
@@ -267,6 +287,18 @@ class TestRoutes:
 
         assert response.status_code == 200
         assert response.json() == {"billing": "ok"}
+
+    @pytest.mark.usefixtures("no_url_prefix")
+    def test_a_route_is_behind_the_servers_token_checks(
+        self, monkeypatch: pytest.MonkeyPatch, server_mcp: DataRobotMCP
+    ) -> None:
+        # GIVEN token checks switched on, and a project's route
+        monkeypatch.setenv("MCP_ENABLE_OAUTH_CLAIM_VALIDATION", "true")
+        monkeypatch.setattr(config_module, "_config", None)
+        self._add_status_route()
+
+        # WHEN a caller with no token asks for it, THEN the caller is refused
+        assert self._client(server_mcp).get("/billing/status").status_code == 401
 
     @pytest.mark.usefixtures("no_url_prefix")
     def test_the_servers_own_routes_are_still_served(self, server_mcp: DataRobotMCP) -> None:

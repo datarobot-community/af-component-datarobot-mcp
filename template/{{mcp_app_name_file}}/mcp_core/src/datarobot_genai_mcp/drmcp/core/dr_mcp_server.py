@@ -147,6 +147,14 @@ def _import_modules_from_dir(directory: str, package_prefix: str) -> None:
                 logging.warning(f"Failed to import module {module_name}: {e}")
 
 
+# What uvicorn takes from the server's own settings, by the setting that decides it.
+UVICORN_KEYS_FROM_SETTINGS = {
+    "host": "MCP_SERVER_HOST",
+    "port": "MCP_SERVER_PORT",
+    "log_level": "MCP_SERVER_LOG_LEVEL",
+}
+
+
 def get_ordered_list_of_starlette_middlewares(
     project_middleware: Sequence[Middleware] = (),
 ) -> list[Middleware]:
@@ -492,8 +500,18 @@ class DataRobotMCPServer:
         caller that wants its own handling of errors raised in that loop's tasks.
 
         ``uvicorn_config`` is handed to uvicorn as it is (``timeout_keep_alive``, TLS
-        files and so on). Host, port and log level come from the server's settings.
+        files and so on). Host, port and log level come from the server's settings, so
+        naming one of them here is refused.
         """
+        taken = sorted(set(uvicorn_config or ()) & set(UVICORN_KEYS_FROM_SETTINGS))
+        if taken:
+            settings = ", ".join(UVICORN_KEYS_FROM_SETTINGS[key] for key in taken)
+            raise ValueError(
+                f"uvicorn_config cannot set {', '.join(taken)}: the server takes "
+                f"{'it' if len(taken) == 1 else 'them'} from {settings}. Set "
+                f"{'that' if len(taken) == 1 else 'those'} instead and remove "
+                f"{'it' if len(taken) == 1 else 'them'} from uvicorn_config."
+            )
         try:
             # Startup steps that use the server's own credential. Each is best effort:
             # a failure (a revoked key, an unreachable API) is one warning, never a

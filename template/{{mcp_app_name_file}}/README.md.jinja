@@ -535,7 +535,7 @@ The code is never installed, anywhere: `{{mcp_app_name_file}}/pyproject.toml` de
 
 A project made from an earlier version of this template needs a few changes when it takes this one, because the server now runs on FastMCP 4, the MCP SDK 2 and the code in `{{mcp_app_name_file}}/mcp_core`. The steps are in [Upgrading an older project](docs/datarobot-mcp/upgrading.md). The one that is easy to miss: your own tool files must import `dr_mcp_tool` from `datarobot_genai_mcp.drmcp` and `ToolResult` from `fastmcp.tools`. A file that still has the old imports stops the server at start and names the line to change.
 
-An update merges the template's changes with yours, and conflicts only in a file that both changed. A project that added a package of its own conflicts in `{{mcp_app_name_file}}/pyproject.toml` and `{{mcp_app_name_file}}/uv.lock`; the same page has the three commands that settle those two.
+An update merges the template's changes with yours, and conflicts only in a file that both changed. A project that added a package of its own conflicts in `{{mcp_app_name_file}}/pyproject.toml` and `{{mcp_app_name_file}}/uv.lock`; the same page has the steps that settle those two.
 
 ### A project that stays on 11.14 or older
 

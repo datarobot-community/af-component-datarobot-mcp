@@ -131,10 +131,10 @@ if __name__ == "__main__":
         credentials_factory=get_user_credentials,
         lifecycle=ServerLifecycle(),
         additional_module_paths=[
+            (os.path.join(app_dir, "routes"), "app.routes"),
             (os.path.join(app_dir, "tools"), "app.tools"),
             (os.path.join(app_dir, "prompts"), "app.prompts"),
             (os.path.join(app_dir, "resources"), "app.resources"),
-            (os.path.join(app_dir, "routes"), "app.routes"),
         ],
         transport="streamable-http",
         load_native_mcp_tools=True,

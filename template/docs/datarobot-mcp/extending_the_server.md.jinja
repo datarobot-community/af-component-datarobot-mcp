@@ -2,7 +2,7 @@
 
 The MCP server's code is in `{{ mcp_app_name }}/mcp_core`, as source, and you can read and change all of it. Most changes don't need that. The server has extension points that you use from your own files in `{{ mcp_app_name }}/app/`.
 
-Use them first. A template update replaces or merges the files under `{{ mcp_app_name }}/mcp_core`, and never touches a file you added under `{{ mcp_app_name }}/app/`. Code that stays in `app/` cannot conflict with an update.
+Use them first. A template update replaces or merges the files under `{{ mcp_app_name }}/mcp_core`, and never touches a file you added under `{{ mcp_app_name }}/app/`, so a file you add there cannot conflict with an update. The files the template itself ships in `app/`, such as `main.py`, are merged like any other: an edit of yours there conflicts only where the template changed the same lines.
 
 ## What you can add from `app/`
 
@@ -73,7 +73,9 @@ async def billing_status(request: Request) -> Response:
 
 Write the path without a URL prefix. On DataRobot the server is mounted under a prefix that differs between a custom model and a workload, and `dr_mcp_route` mounts your route where the server's own routes are. Don't call FastMCP's `custom_route` directly: a route registered that way has no prefix, and is not found on a deployment.
 
-Your routes are behind the same checks as the server's own. The DataRobot gateway authenticates each request before it reaches the server. With `MCP_ENABLE_OAUTH_CLAIM_VALIDATION=true`, a request to your route also needs a valid token in `x-datarobot-external-access-token`.
+Your routes are behind the same checks as the server's own. The DataRobot gateway authenticates each request before it reaches the server. With `MCP_ENABLE_OAUTH_CLAIM_VALIDATION=true`, a request to your route also needs a valid token in `x-datarobot-external-access-token`. The server never checks that token on `/` or on a path under `/.well-known/`, so don't put a route of your own there unless anyone may read it.
+
+Don't reuse a path the server already serves: `/`, `/metadata`, `/mcp`, `/static`, `/registeredDeployments`, `/registeredPrompts` or `/.well-known/oauth-protected-resource`. Your route would take the server's place, and `/` is the health check that DataRobot probes.
 
 ## HTTP middleware
 
@@ -86,7 +88,12 @@ from starlette.middleware.cors import CORSMiddleware
 server = create_mcp_server(
     ...,
     http_middleware=[
-        Middleware(CORSMiddleware, allow_origins=["https://app.example.com"], allow_methods=["*"]),
+        Middleware(
+            CORSMiddleware,
+            allow_origins=["https://app.example.com"],
+            allow_methods=["*"],
+            allow_headers=["*"],
+        ),
     ],
 )
 ```
@@ -140,7 +147,7 @@ server.run(
 )
 ```
 
-A common use is a keep-alive timeout longer than the idle timeout of a load balancer in front of the server. Host, port and log level come from `MCP_SERVER_HOST`, `MCP_SERVER_PORT` and `MCP_SERVER_LOG_LEVEL`.
+A common use is a keep-alive timeout longer than the idle timeout of a load balancer in front of the server. Host, port and log level come from `MCP_SERVER_HOST`, `MCP_SERVER_PORT` and `MCP_SERVER_LOG_LEVEL`: `host`, `port` or `log_level` in `uvicorn_config` stops the start with a message that names the setting to use.
 
 ## When you need to change the server's code
 
