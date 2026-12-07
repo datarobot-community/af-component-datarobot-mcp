@@ -11,14 +11,21 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Smoke test: connect to a running MCP server and list registered tools."""
+"""Smoke test: connect to a running MCP server and list registered tools.
+
+By default the server runs with only the predictive tools on, and the list must equal
+EXPECTED_PREDICTIVE_TOOLS. With every tool family on, set MCP_SMOKE_EXPECTED_TOOLS_FILE
+to a JSON object keyed by tool name (the package's tool catalog snapshot) and the list
+must equal its keys.
+"""
 
 import asyncio
+import json
 import os
 import sys
 
 from mcp import ClientSession
-from mcp.client.streamable_http import streamablehttp_client
+from mcp.client.streamable_http import streamable_http_client
 
 # Native predictive tools registered when ENABLE_PREDICTIVE_TOOLS=true and all
 # other native tool groups are disabled (CI server env).
@@ -64,16 +71,25 @@ EXPECTED_PREDICTIVE_TOOLS = frozenset(
 
 async def _list_tools() -> list[str]:
     url = os.environ.get("MCP_SERVER_URL", "http://localhost:8082/mcp/")
-    async with streamablehttp_client(url) as (read, write, _):
+    async with streamable_http_client(url) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
             tools_result = await session.list_tools()
             return sorted(tool.name for tool in tools_result.tools)
 
 
+def _expected_tools() -> frozenset[str]:
+    catalog_file = os.environ.get("MCP_SMOKE_EXPECTED_TOOLS_FILE")
+    if not catalog_file:
+        return EXPECTED_PREDICTIVE_TOOLS
+    with open(catalog_file, encoding="utf-8") as f:
+        return frozenset(json.load(f))
+
+
 async def main() -> int:
     tool_names = await _list_tools()
     tool_set = set(tool_names)
+    expected_tools = _expected_tools()
     print(f"Found {len(tool_names)} tools")
     for name in tool_names:
         print(f"  - {name}")
@@ -81,19 +97,18 @@ async def main() -> int:
     expected_count = int(
         os.environ.get(
             "MCP_SMOKE_EXPECTED_PREDICTIVE_TOOLS",
-            str(len(EXPECTED_PREDICTIVE_TOOLS)),
+            str(len(expected_tools)),
         )
     )
     if len(tool_names) != expected_count:
         print(
-            f"ERROR: expected exactly {expected_count} predictive tool(s), "
-            f"got {len(tool_names)}",
+            f"ERROR: expected exactly {expected_count} tool(s), got {len(tool_names)}",
             file=sys.stderr,
         )
         return 1
 
-    unexpected_tools = sorted(tool_set - EXPECTED_PREDICTIVE_TOOLS)
-    missing_tools = sorted(EXPECTED_PREDICTIVE_TOOLS - tool_set)
+    unexpected_tools = sorted(tool_set - expected_tools)
+    missing_tools = sorted(expected_tools - tool_set)
     if unexpected_tools or missing_tools:
         if unexpected_tools:
             print(
@@ -102,7 +117,7 @@ async def main() -> int:
             )
         if missing_tools:
             print(
-                f"ERROR: missing predictive tool(s): {', '.join(missing_tools)}",
+                f"ERROR: missing tool(s): {', '.join(missing_tools)}",
                 file=sys.stderr,
             )
         return 1
