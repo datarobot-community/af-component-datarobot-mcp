@@ -16,10 +16,29 @@
 
 - Work inside `{{ mcp_app_name_file }}/` only. Do NOT import code from outside it: the server has its own dependencies.
 - Put the project's code in `{{ mcp_app_name_file }}/app/`. A template update never touches a file added there, so it cannot conflict with one.
-- Do NOT edit `{{ mcp_app_name_file }}/mcp_core/` to add behavior. Use an extension point (see "What you can add"). If none fits, stop and tell the user: an edit there is theirs to maintain across template updates.
+- In a project made from this template, do NOT edit `{{ mcp_app_name_file }}/mcp_core/` to add behavior. Use an extension point (see "Extend the server, or change it?"). If none fits, stop and tell the user: an edit there is theirs to maintain across template updates.
+- The one place where `{{ mcp_app_name_file }}/mcp_core/` is changed freely is the template's own repository. See the same section.
 - Import the server's names from `datarobot_genai_mcp.drmcp` only. Modules below it (`datarobot_genai_mcp.drmcp.core...`) are internal and can change in any release. Never import `datarobot_genai`: this server does not have it.
 - NEVER hardcode an API key or a secret, and never log a token or a request header's value. Read settings from `app/core/user_config.py`.
 - Keep `{{ mcp_app_name_file }}/uv.lock` in step with `{{ mcp_app_name_file }}/pyproject.toml`: run `uv lock` in `{{ mcp_app_name_file }}/` after you change a dependency. A deployment installs exactly what the lock says.
+
+## Extend the server, or change it?
+
+First find out which repository you are in: run `git remote get-url origin`.
+
+**It names `datarobot/recipe-fastmcp-template`.** This is the private repository where DataRobot develops the template. Here `{{ mcp_app_name_file }}/mcp_core/` is the product, and changing it is the job:
+
+- Add tests under `{{ mcp_app_name_file }}/mcp_core/tests/`, and run `dr task run {{ mcp_app_name_file }}:test-core` and `dr task run {{ mcp_app_name_file }}:lint-core`.
+- Every project made from the template merges your change with its own. Keep it small: do NOT move, rename or reformat files in `mcp_core` unless that is the task, and say in `CHANGELOG.md` what changed there.
+- When users would need to edit `mcp_core` to get a behavior, add an extension point instead, with a test in `mcp_core/tests/drmcp/unit/test_extension_points.py` and an entry in `docs/datarobot-mcp/extending_the_server.md`. An extension point is a promise: do not change or remove one without telling the user.
+- A change to the shared packages (`drmcpbase`, `drmcputils`, `drtools`) needs a version bump in `mcp_core/pyproject.toml`; the `Shared code version` check says when.
+- `CONTRIBUTING.md` has the full rules.
+
+**It names anything else** (a project made from the public template `datarobot-community/datarobot-mcp-template`, or one that holds the MCP component). Here `mcp_core` belongs to the template, and the project extends it:
+
+1. Put the new code in `{{ mcp_app_name_file }}/app/`: a tool, prompt, resource or route in its folder, anything else through `app/main.py` or `app/core/server_lifecycle.py`. The table under "What you can add" says which.
+2. Import only from `datarobot_genai_mcp.drmcp`.
+3. If no extension point fits, do not edit `mcp_core` on your own. Tell the user what is missing and that an edit there has to be merged at every template update, and let them choose. If they choose the edit, change as few lines as you can and add a test for it under `{{ mcp_app_name_file }}/app/tests/`.
 
 ## Commands
 
