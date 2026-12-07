@@ -16,9 +16,9 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Set
 
-import yaml  # type: ignore[import-untyped]
-from datarobot_genai.drmcp.core.dr_mcp_server import DataRobotMCPServer
-from datarobot_genai.drmcp.core.mcp_instance import mcp
+import yaml
+from datarobot_genai_mcp.drmcp.core.dr_mcp_server import DataRobotMCPServer
+from datarobot_genai_mcp.drmcp.core.mcp_instance import mcp
 
 from dev_tools.lineage.entities import (
     UserMCPPromptMetadata,

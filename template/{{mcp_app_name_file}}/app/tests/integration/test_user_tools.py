@@ -13,7 +13,7 @@
 # limitations under the License.
 
 import pytest
-from datarobot_genai.drmcp import integration_test_mcp_session
+from datarobot_genai_mcp.drmcp import integration_test_mcp_session
 from mcp.types import CallToolResult, ListToolsResult, TextContent
 
 
@@ -40,7 +40,7 @@ class TestMCPToolsIntegration:
                 },
             )
 
-            assert not result.isError
+            assert not result.is_error
             assert len(result.content) > 0
             assert isinstance(result.content[0], TextContent)
 

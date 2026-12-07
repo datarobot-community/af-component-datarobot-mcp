@@ -33,16 +33,19 @@ DEFAULT_EXECUTION_ENVIRONMENT = "Python 3 MCP"
 # Built from the class because datarobot-pulumi-utils 0.1.8 has no PYTHON_3_MCP member.
 PYTHON_3_MCP = RuntimeEnvironment(name="[DataRobot] Python 3 MCP")
 # Canonical DataRobot environments, matched by substring against
-# DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT. Each name lists the environments to try
-# in order; the default falls back to the 3.11 environment on DataRobot installations
-# that do not have the Python 3 MCP environment yet.
+# DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT. When the one named is not installed on
+# this DataRobot (an older or air-gapped installation without the Python 3 MCP
+# environment), the environment is built from the app's Dockerfile instead, as when
+# the variable is empty: nothing is pulled.
 CANONICAL_EXECUTION_ENVIRONMENTS = {
-    "Python 3.11 GenAI Agents": [RuntimeEnvironments.PYTHON_311_GENAI_AGENTS.value],
-    DEFAULT_EXECUTION_ENVIRONMENT: [
-        PYTHON_3_MCP,
-        RuntimeEnvironments.PYTHON_311_GENAI_AGENTS.value,
-    ],
+    "Python 3.11 GenAI Agents": RuntimeEnvironments.PYTHON_311_GENAI_AGENTS.value,
+    DEFAULT_EXECUTION_ENVIRONMENT: PYTHON_3_MCP,
 }
+
+
+class CanonicalExecutionEnvironmentMissingError(ValueError):
+    """No environment behind a canonical name is installed on this DataRobot."""
+
 
 # Execution environment env vars (see .env.template and fixtures/e2e/use-cases.yaml):
 #
@@ -83,35 +86,31 @@ def _find_execution_environment_id_by_name(name: str) -> str | None:
     return matches[0].id
 
 
-def _resolve_canonical_execution_environment_id(
-    requested: str,
-) -> tuple[str, bool] | None:
-    """Return ``(id, fell_back)`` for the first available environment behind the
-    canonical name in ``requested``, or None when it names no canonical environment.
-    ``fell_back`` is True when an environment later in the list was used.
+def _resolve_canonical_execution_environment_id(requested: str) -> str | None:
+    """Return the id of the canonical environment named in ``requested``, or None when
+    it names no canonical environment.
 
-    Each lookup is a live API call, so an environment missing from this DataRobot
-    installation is skipped and the next one in the list is tried.
+    Raises ``CanonicalExecutionEnvironmentMissingError`` when this DataRobot answered and
+    has no environment of that name. A lookup that failed (a timeout, a rejected key) is
+    raised as it is: it must stop the run, not start a build.
     """
-    for name, runtime_environments in CANONICAL_EXECUTION_ENVIRONMENTS.items():
+    for name, runtime_environment in CANONICAL_EXECUTION_ENVIRONMENTS.items():
         if name not in requested:
             continue
-        for position, runtime_environment in enumerate(runtime_environments):
-            try:
-                execution_environment_id = runtime_environment.id
-            except ValueError:
-                pulumi.info(
-                    f"Execution environment {runtime_environment.name} not found "
-                    "on this DataRobot installation."
-                )
-                continue
-            pulumi.info(
-                f"Using DataRobot execution environment: {runtime_environment.name}."
-            )
-            return execution_environment_id, position > 0
-        raise ValueError(
-            f"No execution environment for {name} exists on this DataRobot installation."
+        try:
+            execution_environment_id = runtime_environment.id
+        except ValueError as error:
+            # RuntimeEnvironment.id wraps every failure in a ValueError; only its "no
+            # such name in the list" case (StopIteration) means "not installed".
+            if not isinstance(error.__cause__, StopIteration):
+                raise
+            raise CanonicalExecutionEnvironmentMissingError(
+                f"No execution environment for {name} exists on this DataRobot installation."
+            ) from None
+        pulumi.info(
+            f"Using DataRobot execution environment: {runtime_environment.name}."
         )
+        return execution_environment_id
     return None
 
 
@@ -125,7 +124,8 @@ def provision_mcp_execution_environment(
 
     - ``DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT`` set → reference an existing EE
       by ID or platform name (skip Docker build entirely).
-    - unset → build a new EE from the ``{{mcp_app_name_file}}`` app root via Pulumi.
+    - unset, or a canonical platform name that this DataRobot doesn't have → build a
+      new EE from the ``{{mcp_app_name_file}}`` app root via Pulumi.
       ``DATAROBOT_MCP_EXECUTION_ENVIRONMENT_NAME`` optionally sets the *name* of that
       new EE (not the same as DEFAULT, which selects an existing EE instead of building).
     """
@@ -136,21 +136,22 @@ def provision_mcp_execution_environment(
         "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT", ""
     ).strip()
 
-    if len(_dr_exec_env) > 0:
-        execution_environment_id, fell_back = (
-            _resolve_canonical_execution_environment_id(_dr_exec_env)
-            or (_dr_exec_env, False)
-        )
-
-        # A version pin belongs to the environment it was taken from, so it does not
-        # apply to a fallback environment: use its latest version.
-        execution_environment_version_id = (
-            None
-            if fell_back
-            else resolve_execution_environment_version(
-                execution_environment_id,
-                "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT_VERSION_ID",
+    canonical: str | None = None
+    if _dr_exec_env:
+        try:
+            canonical = _resolve_canonical_execution_environment_id(_dr_exec_env)
+        except CanonicalExecutionEnvironmentMissingError as missing:
+            pulumi.warn(
+                f"{missing} Building the execution environment from the app's "
+                "Dockerfile instead."
             )
+            _dr_exec_env = ""
+
+    if _dr_exec_env:
+        execution_environment_id = canonical or _dr_exec_env
+        execution_environment_version_id = resolve_execution_environment_version(
+            execution_environment_id,
+            "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT_VERSION_ID",
         )
 
         pulumi.info(

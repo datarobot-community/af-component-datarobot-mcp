@@ -12,7 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import os
+import shutil
 import sys
+import zipfile
 from collections import namedtuple
 from pathlib import Path
 from unittest.mock import MagicMock, Mock, PropertyMock, patch
@@ -66,6 +68,10 @@ def pulumi_mocks(monkeypatch, tmp_path):
     }
     for filename, content in docker_build_files.items():
         (mcp_app_dir / filename).write_text(content, encoding="utf-8")
+    # The MCP server code: a deploy stops without it.
+    core_package = mcp_app_dir / "mcp_core" / "src" / "datarobot_genai_mcp"
+    core_package.mkdir(parents=True, exist_ok=True)
+    (core_package / "__init__.py").write_text("", encoding="utf-8")
 
     # Mock user params module
     mock_user_params_module = MagicMock()
@@ -168,6 +174,13 @@ def pulumi_mocks(monkeypatch, tmp_path):
 
     yield
     patcher.stop()
+
+
+def _not_installed() -> ValueError:
+    """What RuntimeEnvironment.id raises when DataRobot answered without that name."""
+    error = ValueError("Could not find the Execution Environment ID")
+    error.__cause__ = StopIteration()
+    return error
 
 
 def test_execution_environment_not_set_uses_app_root(monkeypatch):
@@ -449,9 +462,15 @@ class TestGetDeploymentsAppFiles:
         app_dir.mkdir(parents=True)
         (app_dir / "main.py").write_text("print('hi')\n", encoding="utf-8")
         actual = {name for _, name in mcp_infra.get_deployments_app_files()}
-        # The pulumi_mocks fixture stubs the essential root files in app_root,
-        # mirroring a real rendered app where they always exist.
-        expected = {"app/main.py", "pyproject.toml", "uv.lock", "start_server.sh"}
+        # The pulumi_mocks fixture stubs the essential root files and the MCP server
+        # code in app_root, mirroring a real rendered app where they always exist.
+        expected = {
+            "app/main.py",
+            "pyproject.toml",
+            "uv.lock",
+            "start_server.sh",
+            "mcp_core.zip",
+        }
         assert actual == expected
 
     def test_get_deployments_app_files_excludes_test_paths(self, tmp_path) -> None:
@@ -464,6 +483,29 @@ class TestGetDeploymentsAppFiles:
         actual = {name for _, name in mcp_infra.get_deployments_app_files()}
         expected = "tests/test_x.py"
         assert expected not in actual
+
+    def test_get_deployments_app_files_keeps_names_that_only_contain_an_excluded_word(
+        self, tmp_path
+    ) -> None:
+        import infra.{{mcp_app_name_file}} as mcp_infra
+
+        app_root = tmp_path.parent / "{{mcp_app_name_file}}"
+        kept = [
+            "app/environment.py",
+            "app/tools/env_tools.py",
+            "app/contests/rules.py",
+            "app/examples_index.py",
+        ]
+        dropped = ["app/tests/test_tools.py", "app/examples/demo.py"]
+        for name in kept + dropped:
+            (app_root / name).parent.mkdir(parents=True, exist_ok=True)
+            (app_root / name).write_text("pass\n", encoding="utf-8")
+
+        bundled = {name for _, name in mcp_infra.get_deployments_app_files()}
+
+        actual = bundled & set(kept + dropped)
+        expected = set(kept)
+        assert actual == expected
 
 
 class TestInitialConfiguration:
@@ -517,9 +559,10 @@ class TestInitialConfiguration:
         assert actual == expected
 
 
-def test_execution_environment_falls_back_to_python311(monkeypatch):
-    """The default falls back to the 3.11 environment when Python 3 MCP is missing,
-    and the version pin, which belongs to Python 3 MCP, is not looked up."""
+def test_execution_environment_missing_python3_mcp_builds_from_dockerfile(monkeypatch):
+    """A DataRobot without the Python 3 MCP environment builds one from the app's
+    Dockerfile, as when no environment is set: nothing is pulled, and the version pin,
+    which belongs to Python 3 MCP, is not looked up."""
     monkeypatch.setenv(
         "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT", "[DataRobot] Python 3 MCP"
     )
@@ -534,23 +577,30 @@ def test_execution_environment_falls_back_to_python311(monkeypatch):
 
     import infra.{{mcp_app_name_file}} as mcp_infra
 
+    mcp_infra.pulumi_datarobot.ExecutionEnvironment.reset_mock()
+    mcp_infra.pulumi.warn.reset_mock()
     with patch.object(
         RuntimeEnvironment,
         "id",
         new_callable=PropertyMock,
-        side_effect=[ValueError("missing"), "python-311-id"],
-    ):
+        side_effect=_not_installed(),
+    ) as runtime_id:
         importlib.reload(mcp_infra)
 
-    mcp_infra.pulumi.info.assert_any_call(
-        "Using DataRobot execution environment: [DataRobot] Python 3.11 GenAI Agents."
+    assert runtime_id.call_count == 1  # only Python 3 MCP is tried, no 3.11 fallback
+    mcp_infra.pulumi.warn.assert_any_call(
+        "No execution environment for Python 3 MCP exists on this DataRobot "
+        "installation. Building the execution environment from the app's Dockerfile "
+        "instead."
     )
-    _args, kwargs = mcp_infra.pulumi_datarobot.ExecutionEnvironment.get.call_args
-    assert kwargs["id"] == "python-311-id"
-    assert kwargs["version_id"] is None
+    mcp_infra.pulumi_datarobot.ExecutionEnvironment.get.assert_not_called()
+    mcp_infra.pulumi_datarobot.ExecutionEnvironment.assert_called_once()
+    _args, kwargs = mcp_infra.pulumi_datarobot.ExecutionEnvironment.call_args
+    assert "docker_context_path" in kwargs
 
 
-def test_execution_environment_missing_everywhere(monkeypatch):
+def test_execution_environment_lookup_failure_stops_the_run(monkeypatch):
+    """A failed lookup (a timeout, a rejected key) is not "missing": nothing is built."""
     monkeypatch.setenv(
         "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT", "[DataRobot] Python 3 MCP"
     )
@@ -561,13 +611,115 @@ def test_execution_environment_missing_everywhere(monkeypatch):
 
     import infra.{{mcp_app_name_file}} as mcp_infra
 
+    mcp_infra.pulumi_datarobot.ExecutionEnvironment.reset_mock()
+    lookup_failed = ValueError("Could not find the Execution Environment ID")
+    lookup_failed.__cause__ = ConnectionError("timed out")
     with (
         patch.object(
             RuntimeEnvironment,
             "id",
             new_callable=PropertyMock,
-            side_effect=ValueError("missing"),
+            side_effect=lookup_failed,
         ),
-        pytest.raises(ValueError, match="No execution environment for Python 3 MCP"),
+        pytest.raises(ValueError, match="Could not find the Execution Environment ID"),
     ):
         importlib.reload(mcp_infra)
+
+    mcp_infra.pulumi_datarobot.ExecutionEnvironment.assert_not_called()
+    mcp_infra.pulumi_datarobot.ExecutionEnvironment.get.assert_not_called()
+
+
+def test_execution_environment_python311_requested_but_missing_builds_from_dockerfile(
+    monkeypatch,
+):
+    monkeypatch.setenv(
+        "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT",
+        "[DataRobot] Python 3.11 GenAI Agents",
+    )
+
+    import importlib
+
+    from datarobot_pulumi_utils.schema.exec_envs import RuntimeEnvironment
+
+    import infra.{{mcp_app_name_file}} as mcp_infra
+
+    mcp_infra.pulumi_datarobot.ExecutionEnvironment.reset_mock()
+    with patch.object(
+        RuntimeEnvironment,
+        "id",
+        new_callable=PropertyMock,
+        side_effect=_not_installed(),
+    ):
+        importlib.reload(mcp_infra)
+
+    mcp_infra.pulumi_datarobot.ExecutionEnvironment.get.assert_not_called()
+    mcp_infra.pulumi_datarobot.ExecutionEnvironment.assert_called_once()
+
+
+def test_deployment_bundle_carries_the_server_source_as_one_archive():
+    """The serverless bundle holds mcp_core/src as one file, not as loose files."""
+    import infra.{{mcp_app_name_file}} as mcp_infra
+
+    app_dir = mcp_infra.deployments_application_path
+    (app_dir / "app").mkdir(exist_ok=True)
+    (app_dir / "app" / "main.py").write_text("", encoding="utf-8")
+    package = app_dir / "mcp_core" / "src" / "datarobot_genai_mcp"
+    package.mkdir(parents=True, exist_ok=True)
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    (package / "server.py").write_text("X = 1\n", encoding="utf-8")
+
+    files = dict((name, path) for path, name in mcp_infra.get_deployments_app_files())
+
+    assert "app/main.py" in files
+    assert "pyproject.toml" in files
+    assert not [name for name in files if name.startswith("mcp_core/")]
+    with zipfile.ZipFile(files["mcp_core.zip"]) as archive:
+        assert archive.namelist() == [
+            "datarobot_genai_mcp/__init__.py",
+            "datarobot_genai_mcp/server.py",
+        ]
+
+
+def test_each_stack_writes_its_own_archive():
+    """Two stacks deployed from one checkout must not write the same file."""
+    import infra.{{mcp_app_name_file}} as mcp_infra
+
+    files = dict((name, path) for path, name in mcp_infra.get_deployments_app_files())
+
+    archive = Path(files["mcp_core.zip"])
+    assert archive.parent.parent.name == "custom_model"
+    assert archive.parent.name not in ("", "custom_model")
+
+
+def test_deploying_without_the_server_source_stops_with_a_message(tmp_path):
+    """The server cannot start without mcp_core, so the deploy says so right away."""
+    import infra.{{mcp_app_name_file}} as mcp_infra
+
+    core = mcp_infra.deployments_application_path / "mcp_core"
+    # Only ever a temporary folder: the autouse fixture points the app there.
+    assert tmp_path.parent in core.parents
+    shutil.rmtree(core)
+
+    with pytest.raises(RuntimeError, match="Restore the mcp_core folder"):
+        mcp_infra.get_deployments_app_files()
+
+
+def test_a_bundle_over_the_file_limit_warns(tmp_path):
+    import infra.{{mcp_app_name_file}} as mcp_infra
+
+    tools = mcp_infra.deployments_application_path / "app" / "many_tools"
+    assert tmp_path.parent in tools.parents
+    tools.mkdir(parents=True, exist_ok=True)
+    try:
+        for number in range(100):
+            (tools / f"tool_{number}.py").write_text("", encoding="utf-8")
+        mcp_infra.pulumi.warn.reset_mock()
+
+        files = mcp_infra.get_deployments_app_files()
+
+        assert len(files) > 100
+        message = mcp_infra.pulumi.warn.call_args.args[0]
+        assert "at most 100" in message
+        assert "ENABLE_MCP_ON_WORKLOAD_API=true" in message
+    finally:
+        shutil.rmtree(tools)

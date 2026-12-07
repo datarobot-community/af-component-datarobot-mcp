@@ -1,0 +1,963 @@
+{
+ "artifact_action_run": {
+  "params": [
+   "action",
+   "artifact_id",
+   "name"
+  ],
+  "required": [
+   "action",
+   "artifact_id"
+  ]
+ },
+ "artifact_build_run_action": {
+  "params": [
+   "action",
+   "artifact_id",
+   "build_id"
+  ],
+  "required": [
+   "action",
+   "artifact_id"
+  ]
+ },
+ "artifact_create": {
+  "params": [
+   "payload"
+  ],
+  "required": [
+   "payload"
+  ]
+ },
+ "artifact_get": {
+  "params": [
+   "artifact_id",
+   "artifact_type",
+   "limit",
+   "offset",
+   "repository_id",
+   "search",
+   "status"
+  ],
+  "required": []
+ },
+ "artifact_get_build": {
+  "params": [
+   "artifact_id",
+   "build_id",
+   "include_logs",
+   "limit",
+   "offset"
+  ],
+  "required": [
+   "artifact_id"
+  ]
+ },
+ "artifact_repository_delete": {
+  "params": [
+   "repository_id"
+  ],
+  "required": [
+   "repository_id"
+  ]
+ },
+ "artifact_repository_get": {
+  "params": [
+   "artifact_type",
+   "limit",
+   "offset",
+   "repository_id",
+   "search"
+  ],
+  "required": []
+ },
+ "artifact_update": {
+  "params": [
+   "artifact_id",
+   "description",
+   "name",
+   "spec"
+  ],
+  "required": [
+   "artifact_id"
+  ]
+ },
+ "catalog_analyze_dataset": {
+  "params": [
+   "dataset_id"
+  ],
+  "required": [
+   "dataset_id"
+  ]
+ },
+ "catalog_browse_datastore": {
+  "params": [
+   "datastore_id",
+   "limit",
+   "offset",
+   "path",
+   "search"
+  ],
+  "required": []
+ },
+ "catalog_check_timeseries_eligibility": {
+  "params": [
+   "dataset_id",
+   "datetime_column",
+   "series_id_column",
+   "target_column"
+  ],
+  "required": [
+   "dataset_id",
+   "datetime_column",
+   "target_column"
+  ]
+ },
+ "catalog_get_eda_insights": {
+  "params": [
+   "dataset_id",
+   "feature_col",
+   "include_feature_histogram",
+   "target_col"
+  ],
+  "required": [
+   "dataset_id"
+  ]
+ },
+ "catalog_get_preview": {
+  "params": [
+   "dataset_id",
+   "include_sample",
+   "sample_rows"
+  ],
+  "required": []
+ },
+ "catalog_list_datasets": {
+  "params": [
+   "limit",
+   "offset"
+  ],
+  "required": []
+ },
+ "catalog_list_datastores": {
+  "params": [
+   "datastore_type",
+   "limit",
+   "offset"
+  ],
+  "required": []
+ },
+ "catalog_query_datastore": {
+  "params": [
+   "datastore_id",
+   "limit",
+   "offset",
+   "sql"
+  ],
+  "required": []
+ },
+ "catalog_suggest_ml_problems": {
+  "params": [
+   "dataset_id"
+  ],
+  "required": [
+   "dataset_id"
+  ]
+ },
+ "catalog_upload_dataset": {
+  "params": [
+   "dataset_filename",
+   "file_content_base64",
+   "file_url"
+  ],
+  "required": []
+ },
+ "confluence_add_comment": {
+  "params": [
+   "comment_body",
+   "page_id"
+  ],
+  "required": [
+   "comment_body",
+   "page_id"
+  ]
+ },
+ "confluence_create_page": {
+  "params": [
+   "body_content",
+   "parent_id",
+   "space_key",
+   "title"
+  ],
+  "required": [
+   "body_content",
+   "space_key",
+   "title"
+  ]
+ },
+ "confluence_get_page": {
+  "params": [
+   "page_id_or_title",
+   "space_key"
+  ],
+  "required": [
+   "page_id_or_title"
+  ]
+ },
+ "confluence_search_space": {
+  "params": [
+   "cql_query",
+   "include_body",
+   "max_results"
+  ],
+  "required": [
+   "cql_query"
+  ]
+ },
+ "confluence_update_page": {
+  "params": [
+   "new_body_content",
+   "page_id",
+   "version_number"
+  ],
+  "required": [
+   "new_body_content",
+   "page_id",
+   "version_number"
+  ]
+ },
+ "datarobot_docs_fetch_page": {
+  "params": [
+   "url"
+  ],
+  "required": [
+   "url"
+  ]
+ },
+ "datarobot_usecases_list": {
+  "params": [
+   "limit",
+   "search"
+  ],
+  "required": []
+ },
+ "deployment_create_deployment": {
+  "params": [
+   "description",
+   "label",
+   "model_id"
+  ],
+  "required": [
+   "label",
+   "model_id"
+  ]
+ },
+ "deployment_generate_prediction_sample": {
+  "params": [
+   "deployment_id",
+   "n_rows"
+  ],
+  "required": [
+   "deployment_id"
+  ]
+ },
+ "deployment_get_features": {
+  "params": [
+   "deployment_id"
+  ],
+  "required": [
+   "deployment_id"
+  ]
+ },
+ "deployment_get_info": {
+  "params": [
+   "deployment_id"
+  ],
+  "required": [
+   "deployment_id"
+  ]
+ },
+ "deployment_get_list": {
+  "params": [],
+  "required": []
+ },
+ "deployment_get_model_info": {
+  "params": [
+   "deployment_id"
+  ],
+  "required": [
+   "deployment_id"
+  ]
+ },
+ "deployment_get_prediction_history": {
+  "params": [
+   "deployment_id",
+   "end_time",
+   "limit",
+   "offset",
+   "start_time"
+  ],
+  "required": [
+   "deployment_id"
+  ]
+ },
+ "deployment_validate_prediction_data": {
+  "params": [
+   "csv_string",
+   "deployment_id"
+  ],
+  "required": [
+   "csv_string",
+   "deployment_id"
+  ]
+ },
+ "file_get_status": {
+  "params": [
+   "status_id",
+   "target_status"
+  ],
+  "required": [
+   "status_id"
+  ]
+ },
+ "file_import": {
+  "params": [
+   "credential_id",
+   "data_source_id",
+   "overwrite",
+   "path",
+   "source",
+   "unpack_archive",
+   "url"
+  ],
+  "required": [
+   "path",
+   "source"
+  ]
+ },
+ "file_info": {
+  "params": [
+   "path"
+  ],
+  "required": [
+   "path"
+  ]
+ },
+ "file_list": {
+  "params": [
+   "as_tree",
+   "limit",
+   "maxdepth",
+   "offset",
+   "path",
+   "pattern",
+   "recursive"
+  ],
+  "required": []
+ },
+ "file_manage": {
+  "params": [
+   "action",
+   "files_to_omit",
+   "maxdepth",
+   "overwrite",
+   "path",
+   "recursive",
+   "target_path"
+  ],
+  "required": [
+   "action"
+  ]
+ },
+ "file_read": {
+  "params": [
+   "length",
+   "offset",
+   "path"
+  ],
+  "required": [
+   "path"
+  ]
+ },
+ "file_sign": {
+  "params": [
+   "expiration",
+   "path"
+  ],
+  "required": [
+   "path"
+  ]
+ },
+ "file_upload": {
+  "params": [
+   "local_path",
+   "maxdepth",
+   "overwrite",
+   "path",
+   "recursive"
+  ],
+  "required": [
+   "local_path",
+   "path"
+  ]
+ },
+ "file_write": {
+  "params": [
+   "content",
+   "encoding",
+   "mode",
+   "path"
+  ],
+  "required": [
+   "content",
+   "path"
+  ]
+ },
+ "gdrive_find_contents": {
+  "params": [
+   "fields",
+   "folder_id",
+   "limit",
+   "page_size",
+   "page_token",
+   "query",
+   "recursive"
+  ],
+  "required": []
+ },
+ "gdrive_read_and_export_content": {
+  "params": [
+   "file_id",
+   "target_format"
+  ],
+  "required": [
+   "file_id"
+  ]
+ },
+ "jira_create_issue": {
+  "params": [
+   "description",
+   "issue_type",
+   "project_key",
+   "summary"
+  ],
+  "required": [
+   "issue_type",
+   "project_key",
+   "summary"
+  ]
+ },
+ "jira_get_issue": {
+  "params": [
+   "issue_key"
+  ],
+  "required": [
+   "issue_key"
+  ]
+ },
+ "jira_search_issues": {
+  "params": [
+   "jql_query",
+   "max_results"
+  ],
+  "required": [
+   "jql_query"
+  ]
+ },
+ "jira_transition_issue": {
+  "params": [
+   "issue_key",
+   "transition_name"
+  ],
+  "required": [
+   "issue_key",
+   "transition_name"
+  ]
+ },
+ "jira_update_issue": {
+  "params": [
+   "fields_to_update",
+   "issue_key"
+  ],
+  "required": [
+   "fields_to_update",
+   "issue_key"
+  ]
+ },
+ "microsoft_graph_search_content": {
+  "params": [
+   "entity_types",
+   "filters",
+   "from_offset",
+   "include_hidden_content",
+   "region",
+   "search_query",
+   "site_id",
+   "site_url",
+   "size"
+  ],
+  "required": [
+   "search_query"
+  ]
+ },
+ "modeling_get_model_feature_impact": {
+  "params": [
+   "model_id",
+   "project_id"
+  ],
+  "required": [
+   "model_id",
+   "project_id"
+  ]
+ },
+ "modeling_get_model_lift_chart": {
+  "params": [
+   "model_id",
+   "project_id",
+   "source"
+  ],
+  "required": [
+   "model_id",
+   "project_id"
+  ]
+ },
+ "modeling_get_model_roc": {
+  "params": [
+   "model_id",
+   "project_id",
+   "source"
+  ],
+  "required": [
+   "model_id",
+   "project_id"
+  ]
+ },
+ "modeling_get_modeldetails": {
+  "params": [
+   "include_feature_impact",
+   "include_roc_curve",
+   "model_id",
+   "project_id"
+  ],
+  "required": [
+   "model_id",
+   "project_id"
+  ]
+ },
+ "modeling_get_project_dataset": {
+  "params": [
+   "dataset_name",
+   "project_id"
+  ],
+  "required": [
+   "dataset_name",
+   "project_id"
+  ]
+ },
+ "modeling_list_models": {
+  "params": [
+   "limit",
+   "offset",
+   "project_id"
+  ],
+  "required": [
+   "project_id"
+  ]
+ },
+ "modeling_list_projects": {
+  "params": [],
+  "required": []
+ },
+ "modeling_score_dataset": {
+  "params": [
+   "dataset_id",
+   "model_id",
+   "project_id"
+  ],
+  "required": [
+   "dataset_id",
+   "model_id",
+   "project_id"
+  ]
+ },
+ "modeling_start_autopilot": {
+  "params": [
+   "dataset_id",
+   "dataset_url",
+   "mode",
+   "project_id",
+   "project_name",
+   "target",
+   "use_case_id"
+  ],
+  "required": [
+   "target"
+  ]
+ },
+ "models_get_bestmodel": {
+  "params": [
+   "metric",
+   "project_id"
+  ],
+  "required": [
+   "project_id"
+  ]
+ },
+ "perplexity_search": {
+  "params": [
+   "max_results",
+   "max_tokens_per_page",
+   "query",
+   "recency",
+   "search_domain_filter"
+  ],
+  "required": [
+   "query"
+  ]
+ },
+ "perplexity_sonar": {
+  "params": [
+   "json_schema",
+   "model",
+   "prompt"
+  ],
+  "required": [
+   "prompt"
+  ]
+ },
+ "predict_batch_predictions_from_dataset": {
+  "params": [
+   "dataset_id",
+   "deployment_id"
+  ],
+  "required": [
+   "dataset_id",
+   "deployment_id"
+  ]
+ },
+ "predict_batch_predictions_from_partition": {
+  "params": [
+   "dataset_id",
+   "deployment_id",
+   "partition",
+   "project_id"
+  ],
+  "required": [
+   "deployment_id",
+   "project_id"
+  ]
+ },
+ "predict_get_batch_job_status": {
+  "params": [
+   "job_id"
+  ],
+  "required": [
+   "job_id"
+  ]
+ },
+ "predict_get_batch_results": {
+  "params": [
+   "download_read_timeout",
+   "download_timeout",
+   "job_id"
+  ],
+  "required": [
+   "job_id"
+  ]
+ },
+ "predict_score_catalog_realtime": {
+  "params": [
+   "dataset_id",
+   "deployment_id",
+   "timeout"
+  ],
+  "required": [
+   "dataset_id",
+   "deployment_id"
+  ]
+ },
+ "predict_score_inline_realtime": {
+  "params": [
+   "dataset",
+   "deployment_id",
+   "explanation_algorithm",
+   "forecast_point",
+   "forecast_range_end",
+   "forecast_range_start",
+   "max_explanations",
+   "max_ngram_explanations",
+   "passthrough_columns",
+   "prediction_endpoint",
+   "series_id_column",
+   "threshold_high",
+   "threshold_low",
+   "timeout"
+  ],
+  "required": [
+   "dataset",
+   "deployment_id"
+  ]
+ },
+ "search_datarobot_agentic_docs": {
+  "params": [
+   "max_results",
+   "query"
+  ],
+  "required": [
+   "query"
+  ]
+ },
+ "tavily_crawl_site": {
+  "params": [
+   "exclude_paths",
+   "include_images",
+   "instructions",
+   "limit",
+   "max_depth",
+   "url"
+  ],
+  "required": [
+   "url"
+  ]
+ },
+ "tavily_extract_text": {
+  "params": [
+   "chunks_per_source",
+   "extract_depth",
+   "format",
+   "query",
+   "urls"
+  ],
+  "required": [
+   "urls"
+  ]
+ },
+ "tavily_list_links": {
+  "params": [
+   "include_usage",
+   "instructions",
+   "limit",
+   "url"
+  ],
+  "required": [
+   "url"
+  ]
+ },
+ "tavily_search_web": {
+  "params": [
+   "chunks_per_source",
+   "include_answer",
+   "include_image_descriptions",
+   "include_images",
+   "max_results",
+   "query",
+   "search_depth",
+   "time_range",
+   "topic"
+  ],
+  "required": [
+   "query"
+  ]
+ },
+ "usecases_list_assets": {
+  "params": [
+   "use_case_id",
+   "use_case_ids"
+  ],
+  "required": []
+ },
+ "vdb_create": {
+  "params": [
+   "chunk_overlap_percentage",
+   "chunk_size",
+   "chunking_method",
+   "dataset_id",
+   "embedding_model",
+   "name",
+   "separators",
+   "use_case_id"
+  ],
+  "required": []
+ },
+ "vdb_deploy": {
+  "params": [
+   "credential_id",
+   "default_prediction_server_id",
+   "prediction_environment_id",
+   "vector_database_id"
+  ],
+  "required": []
+ },
+ "vdb_get": {
+  "params": [
+   "deployment_id",
+   "target_status",
+   "vector_database_id"
+  ],
+  "required": []
+ },
+ "vdb_list": {
+  "params": [
+   "limit",
+   "offset"
+  ],
+  "required": []
+ },
+ "vdb_query": {
+  "params": [
+   "deployment_id",
+   "num_results",
+   "query",
+   "retrieval_mode"
+  ],
+  "required": []
+ },
+ "workload_action_run": {
+  "params": [
+   "action",
+   "workload_id"
+  ],
+  "required": [
+   "action",
+   "workload_id"
+  ]
+ },
+ "workload_activity_get": {
+  "params": [
+   "kind",
+   "limit",
+   "offset",
+   "workload_id"
+  ],
+  "required": [
+   "kind",
+   "workload_id"
+  ]
+ },
+ "workload_artifact_replace": {
+  "params": [
+   "artifact_id",
+   "cancel",
+   "keep_old_version_minutes",
+   "runtime",
+   "strategy",
+   "warmup_duration_minutes",
+   "workload_id"
+  ],
+  "required": [
+   "workload_id"
+  ]
+ },
+ "workload_bundle_list": {
+  "params": [],
+  "required": []
+ },
+ "workload_create": {
+  "params": [
+   "payload"
+  ],
+  "required": [
+   "payload"
+  ]
+ },
+ "workload_create_payload_build": {
+  "params": [
+   "artifact_description",
+   "artifact_id",
+   "artifact_name",
+   "cpu",
+   "description",
+   "environment_vars",
+   "gpu",
+   "image_uri",
+   "importance",
+   "memory_bytes",
+   "name",
+   "port",
+   "replica_count",
+   "resource_bundle_id"
+  ],
+  "required": [
+   "name"
+  ]
+ },
+ "workload_get": {
+  "params": [
+   "target_status",
+   "workload_id"
+  ],
+  "required": [
+   "workload_id"
+  ]
+ },
+ "workload_list": {
+  "params": [
+   "limit",
+   "offset",
+   "search"
+  ],
+  "required": []
+ },
+ "workload_logs_get": {
+  "params": [
+   "end_time",
+   "excludes",
+   "includes",
+   "level",
+   "limit",
+   "offset",
+   "span_id",
+   "start_time",
+   "trace_id",
+   "workload_id"
+  ],
+  "required": [
+   "workload_id"
+  ]
+ },
+ "workload_proton_get": {
+  "params": [
+   "include_status_details",
+   "limit",
+   "offset",
+   "proton_id",
+   "workload_id"
+  ],
+  "required": [
+   "workload_id"
+  ]
+ },
+ "workload_settings": {
+  "params": [
+   "runtime",
+   "workload_id"
+  ],
+  "required": [
+   "workload_id"
+  ]
+ },
+ "workload_stats_get": {
+  "params": [
+   "end_time",
+   "proton_id",
+   "response_time_quantile",
+   "slow_requests_threshold",
+   "start_time",
+   "workload_id"
+  ],
+  "required": [
+   "workload_id"
+  ]
+ },
+ "workload_update": {
+  "params": [
+   "description",
+   "importance",
+   "name",
+   "workload_id"
+  ],
+  "required": [
+   "workload_id"
+  ]
+ }
+}

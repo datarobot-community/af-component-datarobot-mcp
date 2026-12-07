@@ -9,6 +9,8 @@ omit =
     */.env/*
     */.venv/*
     */site-packages/*
+    # The MCP server code has its own tests and coverage floor (task test-core).
+    mcp_core/*
 
 [report]
 exclude_lines =
