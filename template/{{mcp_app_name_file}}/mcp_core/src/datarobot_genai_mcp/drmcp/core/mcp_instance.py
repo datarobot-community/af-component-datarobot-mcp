@@ -35,6 +35,7 @@ from mcp.types import Annotations as MCPAnnotationsType
 from mcp.types import Icon as MCPIconType
 from starlette.requests import Request
 from starlette.responses import Response
+from starlette.routing import Route
 from typing_extensions import Unpack
 
 from datarobot_genai_mcp.drmcpbase.dynamic_tools.enums import DataRobotMCPToolCategory
@@ -660,6 +661,8 @@ def dr_mcp_resource(
 
 
 RouteHandler = Callable[[Request], Awaitable[Response]]
+# The handlers a project registered with dr_mcp_route, to tell its routes from the server's.
+_project_route_handlers: set[RouteHandler] = set()
 
 
 def dr_mcp_route(
@@ -673,11 +676,50 @@ def dr_mcp_route(
     The arguments are those of FastMCP's ``custom_route``. Write ``path`` without the
     URL prefix: it is mounted where the server's own routes are, so it answers on your
     machine, on a custom model and on a workload alike. It sits behind the same
-    middleware as those routes, authentication included.
+    middleware as those routes, authentication included. A path and method the server
+    already serves is refused when the server is built.
     """
-    return mcp.custom_route(
+    register = mcp.custom_route(
         prefix_mount_path(path),
         methods=methods,
         name=name,
         include_in_schema=include_in_schema,
     )
+
+    def decorator(handler: RouteHandler) -> RouteHandler:
+        _project_route_handlers.add(handler)
+        return register(handler)
+
+    return decorator
+
+
+def find_project_route_clashes(server: FastMCP) -> list[str]:
+    """Describe each project route that has the path and a method of another route.
+
+    Project modules load before the server registers its own routes, and the first
+    route to match answers. So a project route on ``/`` or ``/metadata`` would replace
+    the health check or the tool listing without a word.
+    """
+    routes = [r for r in getattr(server, "_additional_http_routes", []) if isinstance(r, Route)]
+
+    def spelled(path: str) -> str:
+        return path.rstrip("/") or "/"
+
+    clashes: dict[str, None] = {}
+    for index, route in enumerate(routes):
+        if route.endpoint not in _project_route_handlers:
+            continue
+        methods = route.methods or set()
+        for other_index, other in enumerate(routes):
+            if other is route or spelled(other.path) != spelled(route.path):
+                continue
+            if not methods & (other.methods or set()):
+                continue
+            also_the_projects = other.endpoint in _project_route_handlers
+            if also_the_projects and other_index > index:
+                continue  # reported once, from the later of the two
+            whose = "another route of this project" if also_the_projects else "the server's own"
+            handler = f"{route.endpoint.__module__}.{route.endpoint.__name__}"
+            verbs = "/".join(sorted(methods - {"HEAD"}))
+            clashes[f"{verbs} {route.path} ({handler}) has the path of {whose}"] = None
+    return list(clashes)

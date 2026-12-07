@@ -301,6 +301,61 @@ class TestRoutes:
         assert self._client(server_mcp).get("/billing/status").status_code == 401
 
     @pytest.mark.usefixtures("no_url_prefix")
+    @pytest.mark.parametrize("path", ["/", "/metadata", "/metadata/"])
+    def test_a_route_on_a_path_the_server_serves_stops_the_start(
+        self, path: str, server_mcp: DataRobotMCP
+    ) -> None:
+        # GIVEN a project's route on a path the server serves itself. It is registered
+        # first, so it would answer in the server's place: a health check or a tool
+        # listing replaced without a word.
+        @dr_mcp_route(path, methods=["GET"])
+        async def takes_the_servers_place(request: Request) -> Response:
+            return JSONResponse({})
+
+        # WHEN the server is built, THEN it stops and names the route
+        with pytest.raises(ValueError, match="takes_the_servers_place") as refusal:
+            DataRobotMCPServer(server_mcp, transport="streamable-http")
+
+        assert "the server's own" in str(refusal.value)
+
+    @pytest.mark.usefixtures("no_url_prefix")
+    def test_two_project_routes_on_one_path_and_method_stop_the_start(
+        self, server_mcp: DataRobotMCP
+    ) -> None:
+        self._add_status_route()
+
+        @dr_mcp_route("/billing/status", methods=["GET"])
+        async def second_status(request: Request) -> Response:
+            return JSONResponse({})
+
+        with pytest.raises(ValueError, match="second_status"):
+            DataRobotMCPServer(server_mcp, transport="streamable-http")
+
+    @pytest.mark.usefixtures("no_url_prefix")
+    def test_one_path_with_two_methods_is_two_routes(self, server_mcp: DataRobotMCP) -> None:
+        self._add_status_route()
+
+        @dr_mcp_route("/billing/status", methods=["DELETE"])
+        async def clear_status(request: Request) -> Response:
+            return JSONResponse({"cleared": True})
+
+        client = self._client(server_mcp)
+
+        assert client.get("/billing/status").json() == {"billing": "ok"}
+        assert client.delete("/billing/status").json() == {"cleared": True}
+
+    @pytest.mark.usefixtures("no_url_prefix")
+    def test_a_server_built_twice_on_one_instance_is_not_a_clash(
+        self, server_mcp: DataRobotMCP
+    ) -> None:
+        # The server's own routes are registered again by the second build; only a
+        # project's route is ever refused.
+        self._add_status_route()
+        DataRobotMCPServer(server_mcp, transport="streamable-http")
+
+        assert self._client(server_mcp).get("/billing/status").status_code == 200
+
+    @pytest.mark.usefixtures("no_url_prefix")
     def test_the_servers_own_routes_are_still_served(self, server_mcp: DataRobotMCP) -> None:
         self._add_status_route()
 

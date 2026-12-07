@@ -90,7 +90,8 @@ Each of these is used from `{{ mcp_app_name_file }}/app/`. Examples for all of t
 | A credential | A field on `UserAppCredentials` | `app/core/user_credentials.py` |
 | Web server settings | `server.run(uvicorn_config={...})` | `app/main.py` |
 
-- Write a route's path without a URL prefix, and register it with `dr_mcp_route`, never with FastMCP's `custom_route`: on DataRobot the server is mounted under a prefix, and only `dr_mcp_route` applies it.
+- Write a route's path without a URL prefix, and register it with `dr_mcp_route`, never with FastMCP's `custom_route`: on DataRobot the server is mounted under a prefix, and only `dr_mcp_route` applies it. A route on a path and method the server already serves (`/`, `/metadata`) stops the start with a message that names it.
+- `uvicorn_config` cannot set `host`, `port` or `log_level`: those come from `MCP_SERVER_HOST`, `MCP_SERVER_PORT` and `MCP_SERVER_LOG_LEVEL`.
 - Your HTTP middleware runs after the server has settled the request path and before it checks the caller's token.
 
 ## Settings and secrets

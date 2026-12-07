@@ -75,7 +75,7 @@ Write the path without a URL prefix. On DataRobot the server is mounted under a 
 
 Your routes are behind the same checks as the server's own. The DataRobot gateway authenticates each request before it reaches the server. With `MCP_ENABLE_OAUTH_CLAIM_VALIDATION=true`, a request to your route also needs a valid token in `x-datarobot-external-access-token`. The server never checks that token on `/` or on a path under `/.well-known/`, so don't put a route of your own there unless anyone may read it.
 
-Don't reuse a path the server already serves: `/`, `/metadata`, `/mcp`, `/static`, `/registeredDeployments`, `/registeredPrompts` or `/.well-known/oauth-protected-resource`. Your route would take the server's place, and `/` is the health check that DataRobot probes.
+A route of yours cannot take the place of one the server serves, such as `/` (the health check that DataRobot probes) or `/metadata`. The server refuses to start when a route of yours has the path and method of one of its own, or of another route of yours, and the message names the route. The same path with another method is a separate route.
 
 ## HTTP middleware
 

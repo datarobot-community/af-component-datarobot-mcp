@@ -75,6 +75,7 @@ from .dynamic_prompts.register import register_prompts_from_datarobot_prompt_man
 from .dynamic_tools.deployment.register import register_tools_of_datarobot_deployments
 from .exceptions import MovedImportError
 from .logging import MCPLogging
+from .mcp_instance import find_project_route_clashes
 from .mcp_instance import mcp
 from .oauth_metadata import build_protected_resource_metadata_config
 from .routes import register_routes
@@ -385,6 +386,13 @@ class DataRobotMCPServer:
                 if self._upstream_provider
                 else (),
             )
+            clashes = find_project_route_clashes(self._mcp)
+            if clashes:
+                raise ValueError(
+                    "A route of this project would answer in another route's place: "
+                    + "; ".join(clashes)
+                    + ". Give it another path."
+                )
             # Building the published OAuth metadata is what validates it, so
             # build it once now: an incomplete Cross-Application Access block
             # becomes a startup warning naming the missing variables, rather
