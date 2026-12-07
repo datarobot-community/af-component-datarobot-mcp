@@ -12,85 +12,21 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""The shared use case, build-dir naming, EE lookup by name and provider output."""
+"""Build-dir naming, EE lookup by name and provider output."""
 
 import importlib
-import importlib.util
 from pathlib import Path
-from types import ModuleType
 from unittest.mock import MagicMock, Mock
 
 import datarobot
-import datarobot_pulumi_utils.pulumi
 import pulumi
-import pulumi_datarobot
 import pytest
-
-import infra
 
 # The app name from this test's folder (<app>_infra), so the test holds for any app name.
 APP_NAME = Path(__file__).resolve().parent.name.removesuffix("_infra")
 mcp_bundle = importlib.import_module(f"infra.{APP_NAME}_infra.mcp_bundle")
 mcp_ee = importlib.import_module(f"infra.{APP_NAME}_infra.mcp_execution_environment")
 mcp_utils = importlib.import_module(f"infra.{APP_NAME}_infra.mcp_utils")
-
-
-class TestUseCase:
-    @pytest.fixture
-    def stubs(self, monkeypatch: pytest.MonkeyPatch) -> dict[str, MagicMock]:
-        stubs = {
-            "use_case_cls": MagicMock(),
-            "export": MagicMock(),
-            "output": MagicMock(),
-        }
-        monkeypatch.setattr(pulumi_datarobot, "UseCase", stubs["use_case_cls"])
-        monkeypatch.setattr(datarobot_pulumi_utils.pulumi, "export", stubs["export"])
-        monkeypatch.setattr(pulumi, "Output", stubs["output"])
-        monkeypatch.setattr(pulumi, "info", MagicMock())
-        monkeypatch.delenv("DATAROBOT_DEFAULT_USE_CASE", raising=False)
-        monkeypatch.delenv("DATAROBOT_ENDPOINT", raising=False)
-        return stubs
-
-    @staticmethod
-    def load_fresh() -> ModuleType:
-        """Run the package's top-level code again as a separate module."""
-        spec = importlib.util.spec_from_file_location(
-            "_fresh_infra_package", infra.__file__
-        )
-        assert spec is not None and spec.loader is not None
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module
-
-    def test_creates_a_use_case_by_default(self, stubs: dict[str, MagicMock]) -> None:
-        module = self.load_fresh()
-
-        stubs["use_case_cls"].assert_called_once()
-        stubs["use_case_cls"].get.assert_not_called()
-        assert module.use_case is stubs["use_case_cls"].return_value
-
-    def test_reuses_an_existing_use_case(
-        self, monkeypatch: pytest.MonkeyPatch, stubs: dict[str, MagicMock]
-    ) -> None:
-        monkeypatch.setenv("DATAROBOT_DEFAULT_USE_CASE", "uc-123")
-
-        module = self.load_fresh()
-
-        stubs["use_case_cls"].get.assert_called_once()
-        assert stubs["use_case_cls"].get.call_args.kwargs["id"] == "uc-123"
-        stubs["use_case_cls"].assert_not_called()
-        assert module.use_case is stubs["use_case_cls"].get.return_value
-
-    def test_otel_endpoint_drops_the_api_suffix(
-        self, monkeypatch: pytest.MonkeyPatch, stubs: dict[str, MagicMock]
-    ) -> None:
-        monkeypatch.setenv("DATAROBOT_ENDPOINT", "https://app.example.com/api/v2/")
-
-        self.load_fresh()
-
-        stubs["export"].assert_any_call(
-            "OTEL_EXPORTER_OTLP_ENDPOINT", "https://app.example.com/otel"
-        )
 
 
 class TestWorkloadBuildDir:

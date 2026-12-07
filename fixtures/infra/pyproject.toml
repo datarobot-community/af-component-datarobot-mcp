@@ -20,6 +20,9 @@ dev = [
     "pytest>=7.4.0",
     "mypy>=1.8.0",
     "ruff>=0.3.0",
+    # As in the base component's infra project, which this file stands in for.
+    "types-PyYAML>=6.0.12",
+    "types-requests>=2.31.0",
 ]
 
 [tool.pytest.ini_options]
