@@ -18,7 +18,19 @@
 </p>
 
 <p align="center">
-  <a href="./LICENSE.txt">
+  <a href="https://app.datarobot.com/usecases/application-templates/69090966c601dbd8c8514517?referrerUrl=github">
+    <img src="https://img.shields.io/badge/US-Open%20in%20a%20Codespace-%23909BF5?style=flat&labelColor=%2330373D" alt="US - Open in a Codespace">
+  </a>
+  <a href="https://app.eu.datarobot.com/usecases/application-templates/69090966c601dbd8c8514517?referrerUrl=github">
+    <img src="https://img.shields.io/badge/EU-Open%20in%20a%20Codespace-%232BC46F?labelColor=%2330373D" alt="EU - Open in a Codespace">
+  </a>
+  <a href="https://app.jp.datarobot.com/usecases/application-templates/69090966c601dbd8c8514517?referrerUrl=github">
+    <img src="https://img.shields.io/badge/JP-Open%20in%20a%20Codespace-%23EDA769?labelColor=%2330373D" alt="JP - Open in a Codespace">
+  </a>
+  <a href="https://app.jp.datarobot.com/usecases/application-templates/69090966c601dbd8c8514517?referrerUrl=github">
+    <img src="https://img.shields.io/badge/JP-%E3%80%8CCodespace%20%E3%81%A7%E9%96%8B%E3%81%8F%E3%80%8D-%23EDA769?labelColor=%2330373D" alt="JP - 「Codespaceで開く」">
+  </a>
+  <a href="./LICENSE">
     <img src="https://img.shields.io/github/license/datarobot-community/datarobot-mcp-template" alt="License">
   </a>
   <a href="https://github.com/jlowin/fastmcp">
@@ -314,9 +326,8 @@ cp {{mcp_app_name_file}}/.env .env
 
 ```bash
 
-# Optional: use an existing execution environment (platform name, id or its own
-# name) instead of building one from {{mcp_app_name_file}}/Dockerfile. If this DataRobot doesn't
-# have it, or refuses the lookup (403 or 404), the build runs instead, with a warning.
+# Optional: use an existing execution environment instead of building one from
+# {{mcp_app_name_file}}/Dockerfile. If this DataRobot doesn't have it, the build runs instead.
 # export DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT="[DataRobot] Python 3 MCP"
 # Optional version pin; empty uses the environment's latest version.
 # export DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT_VERSION_ID=""
@@ -614,9 +625,18 @@ The project was made from template 11.14 or older and was deployed on a version 
 </details>
 
 <details>
-<summary>Deploy warns that a lookup in <code>executionEnvironments/</code> was refused</summary>
+<summary>The DataRobot installation has no <code>executionEnvironments</code> API</summary>
 
-Some DataRobot installs do not let the API key use `executionEnvironments/`. When a lookup there is refused (403 or 404), the deploy warns, naming the setting, the call and DataRobot's answer, and carries on: it builds the execution environment from `{{mcp_app_name_file}}/Dockerfile`, or uses the latest version when only the version pin was refused. The warning also says when a version pin is not used. Any other error from that lookup (a rejected API key, a server error, no answer) stops the deploy with that error: fix its cause and run the deploy again. If the install also refuses to create execution environments, the deploy stops at that resource with DataRobot's error.
+A deployment as a custom model, and a Workload built on an execution environment, both need that API: the deploy stops with DataRobot's error when a lookup or a build there fails. Deploy a Workload built from the app's own Dockerfile instead, which never calls it:
+
+```bash
+export ENABLE_MCP_ON_WORKLOAD_API=true
+# The default. Do not set it to "none": that builds on an execution environment.
+export MCP_WORKLOAD_DOCKERFILE_PATH=Dockerfile
+# Leave DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT unset.
+```
+
+A Workload from a prebuilt image (`MCP_WORKLOAD_IMAGE_URI`) does not call it either.
 
 </details>
 

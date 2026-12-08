@@ -16,7 +16,7 @@
 
 import importlib
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, Mock
 
 import datarobot
 import pulumi
@@ -46,9 +46,8 @@ class TestWorkloadBuildDir:
 
 class TestFindExecutionEnvironmentIdByName:
     def test_none_when_no_exact_match(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        near_miss = datarobot.ExecutionEnvironment.from_server_data(
-            {"id": "ee-1", "name": "shared-ee-copy"}
-        )
+        near_miss = Mock(id="ee-1")
+        near_miss.name = "shared-ee-copy"
         listing = MagicMock(return_value=[near_miss])
         monkeypatch.setattr(datarobot.ExecutionEnvironment, "list", listing)
 
@@ -60,17 +59,15 @@ class TestFindExecutionEnvironmentIdByName:
     def test_newest_wins_among_duplicates_with_a_warning(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # Real SDK objects: the API's "created" is their created_at.
-        environments = [
-            datarobot.ExecutionEnvironment.from_server_data(
-                {"id": env_id, "name": "shared-ee", **created}
-            )
-            for env_id, created in (
-                ("ee-old", {"created": "2026-01-01T00:00:00Z"}),
-                ("ee-undated", {}),
-                ("ee-new", {"created": "2026-06-01T00:00:00Z"}),
-            )
-        ]
+        environments = []
+        for env_id, created in (
+            ("ee-old", "2026-01-01T00:00:00Z"),
+            ("ee-new", "2026-06-01T00:00:00Z"),
+            ("ee-undated", None),
+        ):
+            environment = Mock(id=env_id, created=created)
+            environment.name = "shared-ee"
+            environments.append(environment)
         monkeypatch.setattr(
             datarobot.ExecutionEnvironment, "list", MagicMock(return_value=environments)
         )
@@ -81,7 +78,6 @@ class TestFindExecutionEnvironmentIdByName:
 
         assert actual == "ee-new"
         warn.assert_called_once()
-        assert "using the most recently created" in warn.call_args.args[0]
         assert "Found 3 execution environments" in warn.call_args.args[0]
 
 
