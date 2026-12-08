@@ -53,13 +53,8 @@ MCP_ENABLE_DYNAMIC_TOOLS_HEADER = "x-datarobot-mcp-enable-dynamic-tools"
 # ``DataRobotMCPToolCategory`` names exactly as the providers stamp them into
 # ``tool.meta["tool_category"]``.
 CATEGORY_GATE_HEADERS: Mapping[str, frozenset[str]] = {
-    # Both kinds of proxied tool: a user's own MCP server, and another MCP server.
-    MCP_ENABLE_PROXY_HEADER: frozenset(
-        {
-            DataRobotMCPToolCategory.PROXIED_USER_MCP.name,
-            DataRobotMCPToolCategory.PROXIED_MCP.name,
-        }
-    ),
+    # Tools proxied from a user's own MCP server.
+    MCP_ENABLE_PROXY_HEADER: frozenset({DataRobotMCPToolCategory.PROXIED_USER_MCP.name}),
     MCP_ENABLE_DYNAMIC_TOOLS_HEADER: frozenset(
         {DataRobotMCPToolCategory.USER_TOOL_DEPLOYMENT.name}
     ),

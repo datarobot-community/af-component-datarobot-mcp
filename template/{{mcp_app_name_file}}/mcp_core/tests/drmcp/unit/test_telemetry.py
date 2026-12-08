@@ -23,6 +23,7 @@ import pytest
 from fastmcp.exceptions import ToolError as FastMCPToolError
 from opentelemetry import baggage
 from opentelemetry import context as otel_context
+from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
@@ -31,6 +32,9 @@ from opentelemetry.trace import SpanContext
 
 from datarobot_genai_mcp.drmcp.core import telemetry
 from datarobot_genai_mcp.drmcp.core.telemetry import OpenTelemetryMiddleware
+from datarobot_genai_mcp.drmcp.core.telemetry import (
+    _setup_otel_logging as _real_setup_otel_logging,  # the unit conftest stubs it
+)
 from datarobot_genai_mcp.drmcp.core.telemetry import (
     initialize_telemetry as _real_initialize_telemetry,
 )
@@ -211,6 +215,32 @@ def test_setup_otel_exporter_uses_batch_span_processor() -> None:
     active = provider._active_span_processor
     registered = getattr(active, "_span_processors", (active,))
     assert any(isinstance(p, BatchSpanProcessor) for p in registered)
+
+
+def test_setup_otel_logging_uses_the_handler_from_instrumentation_logging() -> None:
+    """opentelemetry-sdk 1.46 removed LoggingHandler; its home is now
+    opentelemetry-instrumentation-logging, so a fresh install still starts.
+    """
+    root = logging.getLogger()
+    before = list(root.handlers)
+    with (
+        patch("datarobot_genai_mcp.drmcp.core.telemetry.set_logger_provider"),
+        patch(
+            "datarobot_genai_mcp.drmcp.core.telemetry.OTLPLogExporter",
+            return_value=MagicMock(),
+        ),
+    ):
+        provider = _real_setup_otel_logging(Resource.create({}))
+    added = [handler for handler in root.handlers if handler not in before]
+    try:
+        assert [type(handler).__module__ for handler in added] == [
+            "opentelemetry.instrumentation.logging.handler"
+        ]
+        assert added[0].level == logging.INFO
+    finally:
+        for handler in added:
+            root.removeHandler(handler)
+        provider.shutdown()
 
 
 def test_initialize_telemetry_proceeds_with_config_headers() -> None:

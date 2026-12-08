@@ -25,6 +25,7 @@ promises to leave out are not installed (they would mean a dependency crept back
 import asyncio
 import importlib
 import importlib.util
+import pkgutil
 import subprocess
 import sys
 from pathlib import Path
@@ -41,12 +42,35 @@ def _absent(*names: str) -> None:
         raise SystemExit(f"FAIL: installed but should not be: {', '.join(present)}")
 
 
+def _import_package(name: str, skip: tuple[str, ...] = ()) -> None:
+    """Import a package and every module below it, except those under ``skip``."""
+    root = importlib.import_module(f"datarobot_genai_mcp.{name}")
+    skipped = tuple(f"{root.__name__}.{part}" for part in skip)
+    for module in pkgutil.walk_packages(root.__path__, root.__name__ + "."):
+        if not module.name.startswith(skipped):
+            importlib.import_module(module.name)
+
+
 def _import_family(family: str) -> None:
     spec = importlib.util.find_spec("datarobot_genai_mcp.drtools")
     assert spec is not None and spec.submodule_search_locations
     drtools_dir = Path(next(iter(spec.submodule_search_locations)))
     for path in sorted((drtools_dir / family).glob("*.py")):
         importlib.import_module(f"datarobot_genai_mcp.drtools.{family}.{path.stem}")
+
+
+def smoke_drmcputils() -> None:
+    """Check the base install: the auth helpers import, with no server framework."""
+    # drmcputils.routes is Starlette middleware, which [drmcpbase] brings.
+    _import_package("drmcputils", skip=("routes",))
+    _absent("starlette", "fastmcp", *DATAROBOT_TOOL_LIBS, *CONNECTOR_TOOL_LIBS, *OTHER_HEAVY_LIBS)
+
+
+def smoke_drmcpbase() -> None:
+    """Check the framework pieces the shared packages build on import, with no tool library."""
+    _import_package("drmcputils")
+    _import_package("drmcpbase")
+    _absent(*DATAROBOT_TOOL_LIBS, *CONNECTOR_TOOL_LIBS, *OTHER_HEAVY_LIBS)
 
 
 def smoke_drmcp() -> None:
@@ -106,12 +130,24 @@ def smoke_drtools_connectors() -> None:
     _absent(*DATAROBOT_TOOL_LIBS)
 
 
+def smoke_drtools() -> None:
+    """Check every tool family imports."""
+    from datarobot_genai_mcp.drmcp.core.tool_config import CONNECTOR_TOOL_TYPES
+    from datarobot_genai_mcp.drmcp.core.tool_config import DATAROBOT_TOOL_TYPES
+
+    for tool_type in (*DATAROBOT_TOOL_TYPES, *CONNECTOR_TOOL_TYPES):
+        _import_family(tool_type.value)
+
+
 SMOKES = {
+    "drmcputils": smoke_drmcputils,
+    "drmcpbase": smoke_drmcpbase,
     "drmcp": smoke_drmcp,
     "drmcp-builtin": smoke_drmcp_builtin,
     "drtools-datarobot": smoke_drtools_datarobot,
     "drtools-websearch": smoke_drtools_websearch,
     "drtools-connectors": smoke_drtools_connectors,
+    "drtools": smoke_drtools,
 }
 
 

@@ -48,7 +48,7 @@ def principal(user: str = "u-1", subject: str | None = SUBJECT) -> Principal:
         org_id="o-1",
         user_id=user,
         subject_token=subject,
-        source="external_jwt" if subject else "api_key",
+        source="platform" if subject else "api_key",
     )
 
 

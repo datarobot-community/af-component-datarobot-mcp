@@ -110,9 +110,8 @@ class LineageManager:
     async def get_mcp_tools_in_mcp_server(self) -> list[MCPToolMetadata]:
         with without_component_auth_checks():  # lineage describes the server
             mcp_tools = await self.mcp_server_instance.list_tools()
-        # Only the kinds of tool lineage records. A tool proxied from another MCP server
-        # (PROXIED_MCP) belongs to that server's lineage, and an unknown kind would make
-        # the whole sync fail.
+        # Only the kinds of tool lineage records. A proxied tool belongs to its own
+        # server's lineage, and an unknown kind would make the whole sync fail.
         return [
             MCPToolMetadata.from_fastmcp_item(mcp_tool)
             for mcp_tool in mcp_tools

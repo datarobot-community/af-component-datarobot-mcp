@@ -40,11 +40,9 @@ from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.instrumentation.aiohttp_client import AioHttpClientInstrumentor
 from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
+from opentelemetry.instrumentation.logging.handler import LoggingHandler
 from opentelemetry.instrumentation.requests import RequestsInstrumentor
 from opentelemetry.propagate import extract
-from opentelemetry.sdk._logs import LoggerProvider
-from opentelemetry.sdk._logs import LoggingHandler
-from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
@@ -68,6 +66,16 @@ from datarobot_genai_mcp.drmcputils.log_redaction import redact_secrets
 
 from .config import MCPServerConfig
 from .config import get_config
+
+# opentelemetry-sdk 1.46 renamed opentelemetry.sdk._logs to opentelemetry.sdk.logs and keeps
+# the old name only as a deprecated alias; the versions before it have only the old name.
+# Drop the fallback once the floor of opentelemetry-sdk is 1.46.
+try:
+    from opentelemetry.sdk.logs import LoggerProvider
+    from opentelemetry.sdk.logs.export import BatchLogRecordProcessor
+except ImportError:
+    from opentelemetry.sdk._logs import LoggerProvider
+    from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
 
 
 def _serialize_tool_arguments(value: Any) -> str:

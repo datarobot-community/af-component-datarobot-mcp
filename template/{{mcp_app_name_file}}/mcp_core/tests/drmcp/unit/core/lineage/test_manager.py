@@ -415,13 +415,13 @@ class TestLineageManager:
         self,
         mock_from_fastmcp_tool: Mock,
     ) -> None:
-        # A tool proxied from another MCP server is that server's to record, and an
-        # unknown kind would make the whole sync fail.
+        # A proxied tool is its own server's to record, and an unknown kind would make
+        # the whole sync fail.
         kept = [
             Mock(meta={"tool_category": kind})
             for kind in ("USER_TOOL", "BUILT_IN_TOOL", "USER_TOOL_DEPLOYMENT")
         ]
-        skipped = [Mock(meta={"tool_category": "PROXIED_MCP"}), Mock(meta=None)]
+        skipped = [Mock(meta={"tool_category": "PROXIED_USER_MCP"}), Mock(meta=None)]
         mock_mcp_server = Mock()
         mock_mcp_server.list_tools = AsyncMock(return_value=[*kept, *skipped])
 

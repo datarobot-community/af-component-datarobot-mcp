@@ -38,7 +38,7 @@ USER 0
 RUN addgroup -g "$GID" "$UNAME" && \
     adduser -D -u "$UID" -G "$UNAME" -s /bin/sh "$UNAME"
 
-# FIPS 140-3: drop OpenSSL's legacy provider from the image's config (SUB-213). With it
+# FIPS 140-3: drop OpenSSL's legacy provider from the image's config. With it
 # active, MD5 and MD4 are served for security use. default_properties = fips=yes stays,
 # so plain fetches resolve to the FIPS provider. The Python 3 MCP execution environment
 # runs the same steps.

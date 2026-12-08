@@ -47,7 +47,7 @@ Both packages can be installed side by side without clashing.
 
 Behaviour that differs from `datarobot-genai`:
 
-- There is no authorization-context injection (`x-datarobot-authorization-context`). A connector tool gets the caller's provider token from the installed token broker (`install_token_broker`) when the request names a user, else from the `x-datarobot-<provider>-access-token` header. The header segments are `jira`, `confluence`, `google-drive` and `microsoft-graph`; an agent that relied on the context sends these itself.
+- There is no authorization-context injection (`x-datarobot-authorization-context`). A connector tool takes the caller's provider token from the `x-datarobot-<provider>-access-token` header; the template's server has no other source. A server that installs a token broker (`install_token_broker`) and sets the user each request acts for (`set_current_principal`) asks the broker first, and falls back to the header when the broker cannot mint a token. The header segments are `jira`, `confluence`, `google-drive` and `microsoft-graph`; an agent that relied on the context sends these itself.
 - A deployment tool's `deployment_id` is in the tool's `_meta`, not its annotations.
 - It runs on FastMCP 4 and the MCP Python SDK 2.x.
 

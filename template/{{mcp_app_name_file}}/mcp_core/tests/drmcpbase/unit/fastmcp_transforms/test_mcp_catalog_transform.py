@@ -45,10 +45,8 @@ from datarobot_genai_mcp.drmcpbase.fastmcp_transforms.utils import (
 )
 from datarobot_genai_mcp.drmcputils.categories import ToolAllowlist
 
-# The proxy gate disables both kinds of proxied tool.
-PROXIED_NAMES = frozenset(
-    {DataRobotMCPToolCategory.PROXIED_USER_MCP.name, DataRobotMCPToolCategory.PROXIED_MCP.name}
-)
+# The proxy gate disables the tools proxied from a user's own MCP server.
+PROXIED_NAMES = frozenset({DataRobotMCPToolCategory.PROXIED_USER_MCP.name})
 
 
 @pytest.fixture(autouse=True)
@@ -134,7 +132,7 @@ class TestParseDisabledCategories:
         headers = {MCP_ENABLE_PROXY_HEADER: "true", MCP_ENABLE_DYNAMIC_TOOLS_HEADER: "true"}
         assert parse_disabled_categories(headers) == frozenset()
 
-    def test_proxy_gate_false_disables_proxied_mcp_under_both_names(self) -> None:
+    def test_proxy_gate_false_disables_proxied_user_mcp(self) -> None:
         headers = {MCP_ENABLE_PROXY_HEADER: "false"}
         assert parse_disabled_categories(headers) == PROXIED_NAMES
 

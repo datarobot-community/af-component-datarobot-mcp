@@ -316,7 +316,7 @@ cp {{mcp_app_name_file}}/.env .env
 
 # Optional: use an existing execution environment (platform name, id or its own
 # name) instead of building one from {{mcp_app_name_file}}/Dockerfile. If this DataRobot doesn't
-# have it, or can't look it up, the build runs instead, with a warning.
+# have it, or refuses the lookup (403 or 404), the build runs instead, with a warning.
 # export DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT="[DataRobot] Python 3 MCP"
 # Optional version pin; empty uses the environment's latest version.
 # export DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT_VERSION_ID=""
@@ -614,9 +614,9 @@ The project was made from template 11.14 or older and was deployed on a version 
 </details>
 
 <details>
-<summary>Deploy warns that a lookup in <code>executionEnvironments/</code> failed</summary>
+<summary>Deploy warns that a lookup in <code>executionEnvironments/</code> was refused</summary>
 
-Some DataRobot installs do not let the API key read execution environments. The deploy then warns, names the setting and the error, and carries on: it builds the execution environment from `{{mcp_app_name_file}}/Dockerfile`, or uses the latest version when only the version pin could not be read. No action is needed unless the install also refuses to create execution environments; then the deploy stops at that resource with DataRobot's error.
+Some DataRobot installs do not let the API key use `executionEnvironments/`. When a lookup there is refused (403 or 404), the deploy warns, naming the setting, the call and DataRobot's answer, and carries on: it builds the execution environment from `{{mcp_app_name_file}}/Dockerfile`, or uses the latest version when only the version pin was refused. The warning also says when a version pin is not used. Any other error from that lookup (a rejected API key, a server error, no answer) stops the deploy with that error: fix its cause and run the deploy again. If the install also refuses to create execution environments, the deploy stops at that resource with DataRobot's error.
 
 </details>
 

@@ -84,8 +84,8 @@ _PROVIDER_NAMES: dict[str, str] = {
 #     because they live outside the predefined static taxonomy.
 #   - USER_TOOL_DEPLOYMENT: DataRobot deployment tools (CustomModelToolProvider). They are
 #     DataRobot-served, hosted; bucketed under ``dr_dynamic_tools``.
-#   - PROXIED_USER_MCP and PROXIED_MCP: tools proxied from a user's own MCP server
-#     (UserMCPProvider) and from another MCP server. They are served
+#   - PROXIED_USER_MCP: tools proxied from a user's own MCP server
+#     (UserMCPProvider). They are served
 #     outside the DataRobot API, so ``provider = third_party``, hosted. They carry no
 #     category (``None``) — the former ``dr_proxied_user_mcp`` bucket was removed.
 # BUILT_IN_TOOL deliberately has no row: built-ins are classified by the static taxonomy
@@ -104,14 +104,13 @@ _MARKED_TOOL_KINDS: dict[str, dict[str, Any]] = {
         "hosted": True,
     },
     # Proxied tools come from another MCP server — no brand name to report.
-    "PROXIED_MCP": {
+    "PROXIED_USER_MCP": {
         "provider": PROVIDER_THIRD_PARTY,
         "provider_name": None,
         "category": None,
         "hosted": True,
     },
 }
-_MARKED_TOOL_KINDS["PROXIED_USER_MCP"] = _MARKED_TOOL_KINDS["PROXIED_MCP"]
 
 
 def marked_kind(tool_category: str | None) -> dict[str, Any] | None:

@@ -19,11 +19,13 @@ from __future__ import annotations
 import os
 import re
 from enum import Enum, auto
+from http import HTTPStatus
 
 import datarobot as dr
 import pulumi
 import pulumi_datarobot
 from datarobot.enums import EXECUTION_ENVIRONMENT_VERSION_BUILD_STATUS
+from datarobot.errors import ClientError
 from datarobot_pulumi_utils.schema.exec_envs import (
     RuntimeEnvironment,
     RuntimeEnvironments,
@@ -35,22 +37,27 @@ from .mcp_bundle import ensure_docker_build_context_files
 DEFAULT_EXECUTION_ENVIRONMENT = "Python 3 MCP"
 # Built from the class because datarobot-pulumi-utils 0.1.8 has no PYTHON_3_MCP member.
 PYTHON_3_MCP = RuntimeEnvironment(name="[DataRobot] Python 3 MCP")
-# Canonical DataRobot environments, matched by substring against
-# DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT. When the one named is not installed on
-# this DataRobot (an older or air-gapped installation without the Python 3 MCP
-# environment), or cannot be looked up, the environment is built from the app's
+# Canonical DataRobot environments. DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT names
+# one exactly ("Python 3 MCP" or "[DataRobot] Python 3 MCP"), or holds one in a value
+# that is no environment's own name. When it is not installed on this DataRobot (an
+# older or air-gapped installation), the environment is built from the app's
 # Dockerfile instead, as when the variable is empty: nothing is pulled.
 CANONICAL_EXECUTION_ENVIRONMENTS = {
     "Python 3.11 GenAI Agents": RuntimeEnvironments.PYTHON_311_GENAI_AGENTS.value,
     DEFAULT_EXECUTION_ENVIRONMENT: PYTHON_3_MCP,
 }
+DATAROBOT_NAME_PREFIX = "[DataRobot] "
 BUILD_FROM_DOCKERFILE = (
     "Building the execution environment from the app's Dockerfile instead."
 )
-_DATAROBOT_ID = re.compile(r"[a-f0-9]{24}")
+USE_LATEST_VERSION = "Using the environment's latest version instead."
+# What a DataRobot answers when it does not offer /executionEnvironments to this key
+# (or, for a read by id, has no such environment). Only these fall back.
+ROUTE_REFUSED_STATUSES = frozenset({HTTPStatus.FORBIDDEN, HTTPStatus.NOT_FOUND})
+_DATAROBOT_ID = re.compile(r"[0-9a-f]{24}", re.IGNORECASE)
 
 
-# Execution environment env vars (see .env.template and fixtures/e2e/use-cases.yaml):
+# Execution environment env vars (see .env.template):
 #
 # DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT
 #   Selects an existing EE to reuse: a canonical platform name, a 24-hex id, or an
@@ -65,11 +72,10 @@ _DATAROBOT_ID = re.compile(r"[a-f0-9]{24}")
 #   CI sets a stable name so ephemeral per-run stacks import/update one shared EE
 #   (retain_on_delete) instead of creating a duplicate on every workflow run.
 #
-# Some DataRobot installs do not let this key read /executionEnvironments, so every
-# failed lookup (name search, read by id, version read) warns and falls back: to
-# building the EE from the app's Dockerfile, or to the latest version. Trade-off: a
-# transient failure (5xx, timeout) also builds, so one flaky run can switch a stack
-# to a freshly built EE, and the next good run switches it back.
+# Some DataRobot installs do not let this key use /executionEnvironments. When a
+# lookup there is refused (403, or 404), the deploy warns and falls back: it builds
+# the EE from the app's Dockerfile, or uses the latest version. Any other failure (a
+# rejected key, a server error, no answer, a bug) stops the run as itself.
 class ExecutionEnvironmentEnvVars(Enum):
     DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT = auto()
     DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT_VERSION_ID = auto()
@@ -92,137 +98,170 @@ def _describe(error: BaseException) -> str:
     return f"{type(error).__name__}: {error}"
 
 
+def _raise_unless_route_refused(error: ClientError) -> None:
+    """Re-raise a client error that is not DataRobot refusing the route."""
+    if error.status_code not in ROUTE_REFUSED_STATUSES:
+        raise error
+
+
 def _find_execution_environment_id_by_name(name: str) -> str | None:
     """Return the DataRobot id for a custom EE with an exact name match."""
     # search_for narrows server-side; the comprehension keeps only exact matches.
     matches = [
         environment
         for environment in dr.ExecutionEnvironment.list(search_for=name)
-        if getattr(environment, "name", None) == name
+        if environment.name == name
     ]
     if not matches:
         return None
     if len(matches) > 1:
         pulumi.warn(
-            "Found "
-            + str(len(matches))
-            + " execution environments named "
-            + repr(name)
-            + "; importing the most recently created"
+            f"Found {len(matches)} execution environments named {name!r}; "
+            "using the most recently created."
         )
-        matches.sort(
-            key=lambda environment: getattr(environment, "created", "") or "",
-            reverse=True,
-        )
+        # The SDK maps the API's "created" to created_at (ISO 8601, sorts as text).
+        matches.sort(key=lambda environment: environment.created_at or "", reverse=True)
     return matches[0].id
 
 
-def _resolve_canonical_execution_environment_id(requested: str) -> str | None:
-    """Return the id of the canonical environment named in ``requested``, or None when
-    it names no canonical environment.
-
-    Raises ``ExecutionEnvironmentUnavailableError`` when this DataRobot has no
-    environment of that name, or when the search itself failed.
-    """
+def _canonical_environment(
+    requested: str, *, exact: bool
+) -> tuple[str, RuntimeEnvironment] | None:
+    """The canonical environment ``requested`` names exactly, or holds anywhere."""
     for name, runtime_environment in CANONICAL_EXECUTION_ENVIRONMENTS.items():
-        if name not in requested:
-            continue
-        try:
-            execution_environment_id = runtime_environment.id
-        except Exception as error:
-            # RuntimeEnvironment.id wraps its failures in a ValueError: StopIteration
-            # means DataRobot answered without that name, anything else that the
-            # search failed (no route access, a server error, no answer).
-            cause = error.__cause__ or error
-            if isinstance(cause, StopIteration):
-                raise ExecutionEnvironmentUnavailableError(
-                    f"No execution environment for {name} exists on this DataRobot "
-                    f"installation. {BUILD_FROM_DOCKERFILE}"
-                ) from None
-            raise ExecutionEnvironmentUnavailableError(
-                f"{ENVIRONMENT_SETTING}: searching DataRobot for the execution "
-                f"environment {runtime_environment.name!r} failed (GET "
-                f"executionEnvironments/: {_describe(cause)}). {BUILD_FROM_DOCKERFILE}"
-            ) from error
-        pulumi.info(
-            f"Using DataRobot execution environment: {runtime_environment.name}."
-        )
-        return execution_environment_id
+        if exact:
+            matched = requested in (name, DATAROBOT_NAME_PREFIX + name)
+        else:
+            matched = name in requested
+        if matched:
+            return name, runtime_environment
     return None
 
 
-def _check_pinned_execution_environment(execution_environment_id: str) -> None:
-    """Read a pinned id from Python first: a failed read by the Pulumi provider
-    stops the run and cannot be caught here."""
+def _resolve_canonical_execution_environment_id(
+    name: str, runtime_environment: RuntimeEnvironment
+) -> str:
+    """Return the id of a canonical environment.
+
+    Raises ``ExecutionEnvironmentUnavailableError`` when this DataRobot has no
+    environment of that name, or refuses the search.
+    """
+    try:
+        execution_environment_id = runtime_environment.id
+    except ValueError as error:
+        # RuntimeEnvironment.id wraps every failure in a ValueError. StopIteration
+        # means DataRobot answered without that name; a 403 or 404 that it refused
+        # the route; anything else is raised as itself.
+        cause = error.__cause__ or error
+        if isinstance(cause, StopIteration):
+            raise ExecutionEnvironmentUnavailableError(
+                f"No execution environment for {name} exists on this DataRobot "
+                f"installation. {BUILD_FROM_DOCKERFILE}"
+            ) from None
+        if not isinstance(cause, ClientError):
+            raise cause from None
+        _raise_unless_route_refused(cause)
+        raise ExecutionEnvironmentUnavailableError(
+            f"{ENVIRONMENT_SETTING}: DataRobot refused the search for the execution "
+            f"environment {runtime_environment.name!r} (GET executionEnvironments/: "
+            f"{_describe(cause)}). {BUILD_FROM_DOCKERFILE}"
+        ) from error
+    pulumi.info(f"Using DataRobot execution environment: {runtime_environment.name}.")
+    return execution_environment_id
+
+
+def _check_execution_environment_id(execution_environment_id: str) -> None:
+    """Read an id from Python first: a failed read by the Pulumi provider stops the
+    run and cannot be caught here."""
     try:
         dr.ExecutionEnvironment.get(execution_environment_id)
-    except Exception as error:
+    except ClientError as error:
+        _raise_unless_route_refused(error)
         raise ExecutionEnvironmentUnavailableError(
-            f"{ENVIRONMENT_SETTING}: reading the pinned execution environment "
-            f"{execution_environment_id} failed (GET executionEnvironments/"
-            f"{execution_environment_id}/: {_describe(error)}), so it is not used. "
+            f"{ENVIRONMENT_SETTING}: DataRobot refused to read the execution "
+            f"environment {execution_environment_id} (GET executionEnvironments/"
+            f"{execution_environment_id}/: {_describe(error)}): it has no such "
+            "environment, or does not let this key read it, so the id is not used. "
             f"{BUILD_FROM_DOCKERFILE}"
         ) from error
 
 
 def _resolve_named_execution_environment_id(name: str) -> str:
-    """Return the id of the environment whose own name is ``name``."""
+    """Return the id of the environment whose own name is ``name``; without one, of
+    the canonical environment the value holds."""
     try:
         execution_environment_id = _find_execution_environment_id_by_name(name)
-    except Exception as error:
+    except ClientError as error:
+        _raise_unless_route_refused(error)
         raise ExecutionEnvironmentUnavailableError(
-            f"{ENVIRONMENT_SETTING}={name!r}: searching DataRobot for an execution "
-            f"environment of that name failed (GET executionEnvironments/: "
+            f"{ENVIRONMENT_SETTING}={name!r}: DataRobot refused the search for an "
+            f"execution environment of that name (GET executionEnvironments/: "
             f"{_describe(error)}). {BUILD_FROM_DOCKERFILE}"
         ) from error
-    if not execution_environment_id:
-        raise ExecutionEnvironmentUnavailableError(
-            f"{ENVIRONMENT_SETTING}={name!r}: no execution environment of that name "
-            f"exists on this DataRobot. {BUILD_FROM_DOCKERFILE}"
-        )
-    pulumi.info(f"Using execution environment {name!r}.")
-    return execution_environment_id
+    if execution_environment_id:
+        pulumi.info(f"Using execution environment {name!r}.")
+        return execution_environment_id
+    canonical = _canonical_environment(name, exact=False)
+    if canonical:
+        return _resolve_canonical_execution_environment_id(*canonical)
+    raise ExecutionEnvironmentUnavailableError(
+        f"{ENVIRONMENT_SETTING}={name!r}: no execution environment of that name "
+        f"exists on this DataRobot. {BUILD_FROM_DOCKERFILE}"
+    )
 
 
 def _resolve_requested_execution_environment_id(requested: str) -> str:
-    """Resolve a canonical name, a 24-hex id or an environment's own name."""
-    canonical = _resolve_canonical_execution_environment_id(requested)
+    """Resolve, in this order: a canonical name, a 24-hex id, an environment's own
+    name, a value that holds a canonical name."""
+    canonical = _canonical_environment(requested, exact=True)
     if canonical:
-        return canonical
+        return _resolve_canonical_execution_environment_id(*canonical)
     if _DATAROBOT_ID.fullmatch(requested):
-        _check_pinned_execution_environment(requested)
-        return requested
+        execution_environment_id = requested.lower()
+        _check_execution_environment_id(execution_environment_id)
+        return execution_environment_id
     return _resolve_named_execution_environment_id(requested)
+
+
+def _requested_version_pin() -> str:
+    return os.environ.get(VERSION_SETTING, "").strip().strip("'\"")
 
 
 def _resolve_execution_environment_version_id(
     execution_environment_id: str,
 ) -> str | None:
     """Return the pinned version of the environment, or None for its latest version."""
-    requested = os.environ.get(VERSION_SETTING, "").strip().strip("'\"")
-    if not _DATAROBOT_ID.fullmatch(requested):
+    requested = _requested_version_pin()
+    if not requested:
         pulumi.info(
-            "No valid execution environment version ID provided, using latest version."
+            "No execution environment version ID provided, using latest version."
         )
         return None
-    latest = "Using the environment's latest version instead."
+    if not _DATAROBOT_ID.fullmatch(requested):
+        pulumi.warn(
+            f"{VERSION_SETTING}={requested!r} is not a 24-character execution "
+            f"environment version id, so it is not used. {USE_LATEST_VERSION}"
+        )
+        return None
+    requested = requested.lower()
     try:
         version = dr.ExecutionEnvironmentVersion.get(
             execution_environment_id, requested
         )
-    except Exception as error:
+    except ClientError as error:
+        _raise_unless_route_refused(error)
         pulumi.warn(
-            f"{VERSION_SETTING}: reading version {requested} of execution environment "
-            f"{execution_environment_id} failed (GET executionEnvironments/"
-            f"{execution_environment_id}/versions/{requested}/: {_describe(error)}). "
-            f"{latest}"
+            f"{VERSION_SETTING}: DataRobot refused to read version {requested} of "
+            f"execution environment {execution_environment_id} (GET "
+            f"executionEnvironments/{execution_environment_id}/versions/{requested}/: "
+            f"{_describe(error)}). {USE_LATEST_VERSION}"
         )
         return None
     if version.build_status != EXECUTION_ENVIRONMENT_VERSION_BUILD_STATUS.SUCCESS:
         pulumi.warn(
             f"{VERSION_SETTING}: version {requested} of execution environment "
             f"{execution_environment_id} has build status {version.build_status!r}, "
-            f"not success. {latest}"
+            f"not success. {USE_LATEST_VERSION}"
         )
         return None
     return version.id
@@ -238,9 +277,9 @@ def provision_mcp_execution_environment(
 
     - ``DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT`` set → reference an existing EE
       by platform name, ID or its own exact name (skip Docker build entirely).
-    - unset, or an environment this DataRobot doesn't have or can't look up (no
-      access to ``/executionEnvironments``, a server error, no answer) → warn, then
-      build a new EE from the ``{{mcp_app_name_file}}`` app root via Pulumi.
+    - unset, or an environment this DataRobot doesn't have or refuses to look up
+      (403 or 404 on ``/executionEnvironments``) → warn, then build a new EE from the
+      ``{{mcp_app_name_file}}`` app root via Pulumi. Any other lookup failure stops the run.
       ``DATAROBOT_MCP_EXECUTION_ENVIRONMENT_NAME`` optionally sets the *name* of that
       new EE (not the same as DEFAULT, which selects an existing EE instead of building).
     """
@@ -254,7 +293,13 @@ def provision_mcp_execution_environment(
                 requested
             )
         except ExecutionEnvironmentUnavailableError as unavailable:
-            pulumi.warn(str(unavailable))
+            version_pin = _requested_version_pin()
+            pin_not_used = (
+                f" The version pin {VERSION_SETTING}={version_pin!r} is not used."
+                if version_pin
+                else ""
+            )
+            pulumi.warn(f"{unavailable}{pin_not_used}")
         else:
             execution_environment_version_id = (
                 _resolve_execution_environment_version_id(execution_environment_id)
@@ -284,10 +329,11 @@ def provision_mcp_execution_environment(
         pulumi.info("Using execution environment name override: " + ee_name_override)
         try:
             existing_id = _find_execution_environment_id_by_name(ee_name)
-        except Exception as error:
+        except ClientError as error:
+            _raise_unless_route_refused(error)
             pulumi.warn(
-                f"{NAME_SETTING}: searching DataRobot for an existing execution "
-                f"environment named {ee_name!r} failed (GET executionEnvironments/: "
+                f"{NAME_SETTING}: DataRobot refused the search for an existing "
+                f"execution environment named {ee_name!r} (GET executionEnvironments/: "
                 f"{_describe(error)}). Creating one of that name from the app's "
                 "Dockerfile instead of importing it."
             )

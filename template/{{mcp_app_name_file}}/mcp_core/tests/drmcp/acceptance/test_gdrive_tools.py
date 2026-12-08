@@ -243,7 +243,7 @@ class TestGdriveToolsE2E(ToolBaseE2E):
     ) -> None:
         # Note: Replace with a real file ID and email when running manually
         test_file_id = "1pNg6bRCbsYlzfUJk5_2qaeMHflVfhCbJ"  # "test_file_id_placeholder"
-        test_email = "wojciech.wierzchowski@datarobot.com"  # "dummy@user.com"
+        test_email = "reader@example.com"
         prompt = prompt_template.format(file_id=test_file_id, email=test_email)
 
         expectations = ETETestExpectations(

@@ -22,8 +22,8 @@ refusal is never a reason to try another credential.
 - :class:`Principal`: the user a request acts for, whatever credential the caller used.
   A server sets it per request (:func:`set_current_principal`); tools read it with
   :func:`current_principal`.
-- :class:`TokenTarget`: what the token is for: another MCP server, a third-party
-  provider's API (through the connect broker), or DataRobot's API.
+- :class:`TokenTarget`: what the token is for: another MCP server, or a third-party
+  provider's API (through the connect broker).
 - :class:`TokenBroker`: ``get_token(principal, target) -> MintedToken``. A server
   installs one (:func:`install_token_broker`); :func:`connect_token` asks it.
 - Refusals: :class:`ConsentRequiredError` (the user must connect an account or grant access
@@ -46,17 +46,15 @@ from typing import Literal
 from typing import Protocol
 from typing import runtime_checkable
 
-PrincipalSource = Literal["api_key", "external_jwt", "platform"]
+PrincipalSource = Literal["api_key", "platform"]
 """How the caller signed in.
 
 - ``api_key``: a DataRobot API key (directly, or the per-user GenAI key DataRobot adds).
-- ``external_jwt``: an external IdP token (Okta over Cross-App Access), verified against
-  its issuer's keys before it is trusted.
 - ``platform``: a DataRobot platform token, e.g. the impersonated token the Envoy gateway
   puts in ``Authorization`` for a browser session.
 """
 
-TokenTargetKind = Literal["mcp_server", "provider", "datarobot_api"]
+TokenTargetKind = Literal["mcp_server", "provider"]
 
 ConsentCode = Literal["connection_required", "grant_required", "reconnect_required"]
 """The three refusals a user can fix themselves, by following the consent link."""
@@ -97,7 +95,6 @@ class TokenTarget:
       must carry for that server; ``resource`` is its URL (RFC 8707), when known.
     - ``provider``: a third-party provider's API, through the connect broker.
       ``audience`` is ``urn:datarobot:provider:<id>``, e.g. ``atlassian``.
-    - ``datarobot_api``: DataRobot's own API (a later phase of plan 2).
 
     ``scopes`` are kept sorted and without repeats, so equal targets compare equal.
     """
@@ -199,7 +196,7 @@ class NotGrantedError(TokenBrokerError):
     """The broker refused, and the user can't fix it by consenting.
 
     ``code`` is the broker's reason, e.g. ``not_owner``, ``executor_not_allowed``,
-    ``loop_detected``, ``invalid_subject_token``; or, raised before any broker is asked,
+    ``invalid_subject_token``; or, raised before any broker is asked,
     ``no_principal`` (the request names no user) and ``no_broker`` (none is configured).
     """
 

@@ -179,6 +179,7 @@ Set these in `.env`; the deploy passes them to the server. The full walkthrough 
 - Every deployment starts through `{{ mcp_app_name_file }}/start_server.sh`. Do not replace it with a direct `python` command: it puts `mcp_core/src` on the Python path and installs what `uv.lock` asks for.
 - The MCP endpoint is `/mcp` under the deployment's URL: `https://<datarobot>/api/v2/deployments/<id>/directAccess/mcp/` for a custom model, the workload's endpoint plus `/mcp` for a workload.
 - Deploy commands and their troubleshooting are in `infra/AGENTS.md`.
+- The setting the deploy reads to reuse an existing execution environment is `DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT` (see `.env.template`); the `DATAROBOT_DEFAULT_EXECUTION_ENVIRONMENT` that `infra/AGENTS.md` names is read by nothing.
 
 ## Tests
 
