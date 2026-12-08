@@ -246,7 +246,8 @@ tasks:
       - echo "Running unit tests"
       - >-
         {{if or .CLI_ARGS .TEST_PATH}}{{.UV_CMD}} sync --all-extras && {{.UV_CMD}} run pytest {{if .CLI_ARGS}}{{.CLI_ARGS}}{{else}}{{.TEST_PATH}}{{end}}
-        --cov=app --cov-report=xml --cov-report=html --cov-report=term-missing -s -vv{{else}}echo "No unit tests yet. Add yours under app/tests/unit/."{{end}}
+        --cov=app --cov-report=xml --cov-report=html --cov-report=term-missing -s -vv{{else}}echo "No unit tests yet. Add
+        yours under app/tests/unit/."{{end}}
     silent: true
 
   test-core:
