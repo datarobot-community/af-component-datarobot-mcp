@@ -326,8 +326,9 @@ cp {{mcp_app_name_file}}/.env .env
 
 ```bash
 
-# Optional: use an existing execution environment instead of building one from
-# {{mcp_app_name_file}}/Dockerfile. If this DataRobot doesn't have it, the build runs instead.
+# Optional: use an existing execution environment (a platform name, an id, or your
+# own environment's exact name) instead of building one from {{mcp_app_name_file}}/Dockerfile.
+# If this DataRobot doesn't have it, the build runs instead.
 # export DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT="[DataRobot] Python 3 MCP"
 # Optional version pin; empty uses the environment's latest version.
 # export DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT_VERSION_ID=""
