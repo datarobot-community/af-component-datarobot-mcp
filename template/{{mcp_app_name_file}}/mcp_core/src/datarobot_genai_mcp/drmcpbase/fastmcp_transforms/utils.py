@@ -36,7 +36,8 @@ logger = getLogger(__name__)
 
 MCP_MODE_HEADER = "x-datarobot-mcp-mode"
 MCP_TOOLS_HEADER = "x-datarobot-mcp-tools"
-# Extension point for user-defined toolsets (global-mcp only, resolved from mongo).
+# Extension point for user-defined toolsets (DataRobot's hosted MCP server only, resolved
+# from mongo).
 # Parsed here so the constant is co-located with the other header names.
 MCP_TOOLSETS_HEADER = "x-datarobot-mcp-toolsets"
 
@@ -52,7 +53,7 @@ MCP_ENABLE_DYNAMIC_TOOLS_HEADER = "x-datarobot-mcp-enable-dynamic-tools"
 # ``DataRobotMCPToolCategory`` names exactly as the providers stamp them into
 # ``tool.meta["tool_category"]``.
 CATEGORY_GATE_HEADERS: Mapping[str, frozenset[str]] = {
-    # Both kinds of proxied tool: a user's own MCP server, and a configured upstream.
+    # Both kinds of proxied tool: a user's own MCP server, and another MCP server.
     MCP_ENABLE_PROXY_HEADER: frozenset(
         {
             DataRobotMCPToolCategory.PROXIED_USER_MCP.name,
@@ -163,7 +164,8 @@ class MCPRequestMode(Enum):
 
 
 # Expand ``x-datarobot-mcp-toolsets`` bundle names to concrete tool names (MCP allowlist).
-# Global-mcp registers an async mongo-backed expander at startup; default is no-op.
+# The hosted MCP server registers an async mongo-backed expander at startup; default is
+# no-op.
 ToolsetsAllowlistExpander = Callable[[frozenset[str]], Awaitable[frozenset[str]]]
 
 # Single-element list avoids a `global` statement (PLW0603).
@@ -173,8 +175,8 @@ _toolsets_allowlist_expander: list[ToolsetsAllowlistExpander | None] = [None]
 def register_toolsets_allowlist_expander(expander: ToolsetsAllowlistExpander | None) -> None:
     """Install async expansion of toolset bundle names → tool function names.
 
-    Global-mcp registers a mongo-backed expander once at startup. User-mcp leaves the
-    default, where a toolsets header resolves to no tools at all — see
+    DataRobot's hosted MCP server registers a mongo-backed expander once at startup.
+    User-mcp leaves the default, where a toolsets header resolves to no tools at all — see
     :func:`effective_tool_allowlist` for what that means for the request. Pass ``None`` to
     reset (tests).
     """
@@ -198,7 +200,8 @@ async def expand_toolset_names_to_tools(names: frozenset[str] | None) -> frozens
     if expander is None:
         logger.warning(
             "Received %s but this server has no Tool Sets expander registered "
-            "(Tool Sets are global-mcp only); the request is allowed no tools.",
+            "(Tool Sets are only on DataRobot's hosted MCP server); the request is allowed no "
+            "tools.",
             MCP_TOOLSETS_HEADER,
         )
         return frozenset()
@@ -332,8 +335,9 @@ async def effective_tool_allowlist(ctx: MCPRequestContext) -> ToolAllowlist | No
 
 # Cache of one (context, expansion) pair, valid for the current request only — the same
 # lifetime and isolation as _request_context_cache below. The expander reaches Mongo in
-# global-mcp and is consulted on every tools/list *and* every tools/call, several times per
-# request once get_tool_catalog, transform_tools and get_tool each ask for the allowlist.
+# the hosted MCP server and is consulted on every tools/list *and* every tools/call,
+# several times per request once get_tool_catalog, transform_tools and get_tool each ask for
+# the allowlist.
 _toolset_expansion_cache: ContextVar[tuple[MCPRequestContext, frozenset[str]] | None] = ContextVar(
     "_mcp_toolset_expansion_cache",
     default=None,

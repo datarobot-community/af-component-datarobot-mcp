@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Tests for the global-mcp single source of truth (drmcputils.global_mcp_tools)."""
+"""Tests for the hosted MCP server's single source of truth (drmcputils.global_mcp_tools)."""
 
 from datarobot_genai_mcp.drmcputils.categories import LEAF_CATEGORY_TOOLS
 from datarobot_genai_mcp.drmcputils.categories import MCPToolCategory
@@ -58,7 +58,7 @@ class TestLeafCategories:
 
 class TestExcludedTools:
     def test_contains_file_upload(self) -> None:
-        # file_upload needs local disk access → blocked from global-mcp here (the single
+        # file_upload needs local disk access → blocked from the hosted server here (the single
         # source of truth for exclusions), even though files_api is enabled.
         assert "file_upload" in GLOBAL_MCP_EXCLUDED_TOOLS
 

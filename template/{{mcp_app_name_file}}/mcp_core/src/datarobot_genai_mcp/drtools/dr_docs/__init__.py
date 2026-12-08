@@ -18,7 +18,7 @@ Exports tool functions that can be wrapped as LangChain or other framework (e.g.
 
 Example use with LangGraph::
 
-    from datarobot_genai_mcp.drtools.dr_docs import search_datarobot_agentic_docs
+    from datarobot_genai_mcp.drtools.dr_docs.tools import search_datarobot_agentic_docs
     from langchain_core.tools import tool
     search_tool = tool(search_datarobot_agentic_docs)
     agent = create_agent(model, tools=[search_tool])

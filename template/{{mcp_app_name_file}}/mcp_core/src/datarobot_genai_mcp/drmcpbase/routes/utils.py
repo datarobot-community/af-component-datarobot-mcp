@@ -16,8 +16,8 @@
 
 A route *gate* is an async predicate ``(Request) -> bool``. When it returns
 ``False`` — or raises — the route responds ``404`` so the feature stays hidden
-(fail closed). global-mcp injects a per-user feature-flag check; user-mcp injects
-the static-account check; either may pass ``None`` to leave a route open.
+(fail closed). DataRobot's hosted MCP server injects a per-user feature-flag check;
+user-mcp injects the static-account check; either may pass ``None`` to leave a route open.
 """
 
 import logging

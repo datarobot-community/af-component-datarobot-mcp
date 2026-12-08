@@ -13,7 +13,7 @@
 # limitations under the License.
 """DataRobot entitlements-backed feature flag evaluation.
 
-Lives in ``drtools`` so consumers (tools, global-mcp, any drtools-only
+Lives in ``drtools`` so consumers (tools, DataRobot's hosted MCP server, any drtools-only
 package) can evaluate per-user entitlements without depending on the
 heavier ``drmcp``/``drmcpbase`` packages or their module-load side effects.
 
@@ -54,13 +54,13 @@ def is_tool_feature_enabled(
     """Decide whether a feature-flag-gated tool should be exposed.
 
     Shared gating policy for every MCP tool registry: ``drmcp``'s static-account
-    registry and ``global-mcp``'s per-user registry both call this, so the
+    registry and the hosted MCP server's per-user registry both call this, so the
     "no flag → expose; flag set → evaluate; lookup error → fail closed" decision
     lives once in the drtools layer instead of being duplicated per server.
 
     ``evaluator`` performs the actual entitlement check for one flag name. Only
     the calling registry knows which principal/client to evaluate against (the
-    static container account for ``drmcp``, the requesting user for global-mcp),
+    static container account for ``drmcp``, the requesting user for the hosted server),
     so it supplies that via the closure rather than this layer reaching for a
     client it cannot choose correctly.
 

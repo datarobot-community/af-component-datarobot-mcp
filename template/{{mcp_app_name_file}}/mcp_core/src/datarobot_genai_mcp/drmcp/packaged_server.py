@@ -61,8 +61,9 @@ class DatarobotPackagedTools:
         part of the packaged server.
     namespace:
         None (the default) keeps each tool's own name, the one it has in
-        ``datarobot-mcp`` and in Global MCP. A DataRobot tool named like one of the
-        team's tools then fails startup, naming both; a namespace resolves it, and
+        ``datarobot-mcp`` and in DataRobot's hosted MCP server. A DataRobot tool named
+        like one of the team's tools then fails startup, naming both; a namespace
+        resolves it, and
         mounted tools are named ``<namespace>_<tool>``. Lower-case letters, digits and
         single underscores, starting with a letter, at most 20 characters.
     """

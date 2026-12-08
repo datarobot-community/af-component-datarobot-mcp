@@ -40,7 +40,8 @@ RUN addgroup -g "$GID" "$UNAME" && \
 
 # FIPS 140-3: drop OpenSSL's legacy provider from the image's config (SUB-213). With it
 # active, MD5 and MD4 are served for security use. default_properties = fips=yes stays,
-# so plain fetches resolve to the FIPS provider. Same script as global-mcp.
+# so plain fetches resolve to the FIPS provider. The Python 3 MCP execution environment
+# runs the same steps.
 COPY fips/fix-openssl-cnf.sh /tmp/fix-openssl-cnf.sh
 RUN sh /tmp/fix-openssl-cnf.sh /etc/ssl/openssl.cnf && rm /tmp/fix-openssl-cnf.sh
 

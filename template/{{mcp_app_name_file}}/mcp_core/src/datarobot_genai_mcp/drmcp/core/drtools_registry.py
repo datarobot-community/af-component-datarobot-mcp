@@ -34,6 +34,7 @@ from .mcp_instance import add_dr_tool
 from .mcp_instance import mcp
 from .tool_config import CONNECTOR_TOOL_TYPES
 from .tool_config import TOOL_CONFIGS
+from .tool_config import WEB_SEARCH_TOOL_TYPES
 from .tool_config import ToolType
 
 logger = logging.getLogger(__name__)
@@ -43,8 +44,9 @@ def _static_account_flag_enabled(feature_flag_name: str) -> bool:
     """Evaluate a DR entitlement for the MCP container's static account.
 
     drmcp's registry has no request user at registration time, so it gates
-    against the application-static container account. global-mcp passes a
-    per-user evaluator to the same :func:`is_tool_feature_enabled` helper.
+    against the application-static container account. DataRobot's hosted MCP
+    server passes a per-user evaluator to the same :func:`is_tool_feature_enabled`
+    helper.
     """
     client = setup_and_return_dr_api_client_with_static_config_in_container()
     return FeatureFlag.is_enabled(feature_flag_name, client=client)
@@ -61,7 +63,7 @@ def register_drtools_function(
     or the check raises for any reason (DR API unavailable, network failure,
     flag not provisioned) — registration is skipped (fail-closed) so the tool
     does not appear in ``list_tools``. The gating policy lives in drtools so
-    global-mcp's per-user registry reuses it; only the client differs.
+    the hosted MCP server's per-user registry reuses it; only the client differs.
 
     Args:
         func: The function to register
@@ -96,11 +98,12 @@ def register_drtools_function(
 def install_hint(module_name: str) -> str:
     """Name the extra that installs the libraries a drtools module needs."""
     family = module_name.removeprefix("datarobot_genai_mcp.drtools.").split(".")[0]
-    extra = (
-        "drtools-connectors"
-        if family in {tool_type.value for tool_type in CONNECTOR_TOOL_TYPES}
-        else "drmcp-builtin"
-    )
+    if family in {tool_type.value for tool_type in WEB_SEARCH_TOOL_TYPES}:
+        extra = "drtools-websearch"
+    elif family in {tool_type.value for tool_type in CONNECTOR_TOOL_TYPES}:
+        extra = "drtools-connectors"
+    else:
+        extra = "drmcp-builtin"
     return f'install "datarobot-genai-mcp[{extra}]"'
 
 

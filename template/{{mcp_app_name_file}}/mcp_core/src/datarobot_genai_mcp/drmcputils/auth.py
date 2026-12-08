@@ -193,8 +193,7 @@ async def get_oauth_access_token_with_header_fallback(
         return header_token
 
     return ToolError(
-        f"No access token for {display_name}. Pass one via the {header} header, or run the "
-        "server with a token broker that can mint it.",
+        f"No access token for {display_name}. Pass one via the {header} header.",
         kind=ToolErrorKind.AUTHENTICATION,
     )
 

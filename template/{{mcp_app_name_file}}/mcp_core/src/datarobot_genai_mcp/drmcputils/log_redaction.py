@@ -14,8 +14,8 @@
 
 """Shared secret-redaction patterns for MCP server logs.
 
-The user-MCP logging formatter (``drmcp.core.logging``) and global-mcp's logging
-filter apply the same redaction, so the canonical pattern list and helper live
+The user-MCP logging formatter (``drmcp.core.logging``) and DataRobot's hosted MCP
+server's logging filter apply the same redaction, so the canonical pattern list and helper live
 here and both import them.
 """
 

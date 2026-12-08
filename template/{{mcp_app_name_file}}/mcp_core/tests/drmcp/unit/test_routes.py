@@ -21,7 +21,6 @@ from unittest.mock import patch
 
 import pytest
 from fastmcp.prompts import Prompt
-from mcp.types import ToolAnnotations
 
 from datarobot_genai_mcp import __version__ as drmcp_genai_version
 from datarobot_genai_mcp.drmcp.core.oauth_protected_resource_metadata.manager import (
@@ -728,17 +727,9 @@ class TestMetadataRoute:
         mock_tool1 = Mock()
         mock_tool1.name = "tool1"
         mock_tool1.meta = {"tool_category": "USER_TOOL"}
-        mock_tool1.title = "Tool one"
-        mock_tool1.description = "Does one thing."
-        mock_tool1.parameters = {"type": "object", "properties": {"q": {"type": "string"}}}
-        mock_tool1.annotations = ToolAnnotations(read_only_hint=True)
         mock_tool2 = Mock()
         mock_tool2.name = "tool2"
         mock_tool2.meta = None
-        mock_tool2.title = None
-        mock_tool2.description = None
-        mock_tool2.parameters = {"type": "object"}
-        mock_tool2.annotations = None
 
         # Create mock prompts
         mock_prompt1 = Mock()
@@ -800,8 +791,7 @@ class TestMetadataRoute:
         mock_config.tool_config = mock_tool_config
         mock_get_config.return_value = mock_config
 
-        upstream = {"id": "docs", "kind": "remote_mcp", "target": "https://docs.example.com/mcp"}
-        register_routes(self.mock_mcp, published_upstreams=[upstream])
+        register_routes(self.mock_mcp)
 
         metadata_handler = self.registered_routes["GET", "/metadata"]
         response = await metadata_handler(self.mock_request)
@@ -814,17 +804,6 @@ class TestMetadataRoute:
         assert "prompts" in response_data
         assert "resources" in response_data
         assert "config" in response_data
-
-        # What another server needs to proxy this one: a tool snapshot and our upstreams
-        assert response_data["upstreams"] == [upstream]
-        first, second = response_data["tools"]["items"]
-        assert (first["title"], first["description"], first["readOnly"]) == (
-            "Tool one",
-            "Does one thing.",
-            True,
-        )
-        assert first["inputSchema"] == {"type": "object", "properties": {"q": {"type": "string"}}}
-        assert (second["title"], second["description"], second["readOnly"]) == (None, "", None)
 
         # Verify tools
         assert response_data["tools"]["count"] == 2

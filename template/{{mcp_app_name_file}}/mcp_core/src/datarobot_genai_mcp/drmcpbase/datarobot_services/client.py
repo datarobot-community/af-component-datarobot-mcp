@@ -91,8 +91,8 @@ class DataRobotClientWithAsyncAPI:
     """A async wrapper of DR RESTFul APIs.
 
     This client was designed for internal use only (Some methods are created as private methods).
-    It is the interim solution before async support is added in
-    https://github.com/datarobot/public_api_client.
+    It is the interim solution before async support is added to the DataRobot
+    Python client.
     """
 
     def __init__(self, dr_host: str) -> None:

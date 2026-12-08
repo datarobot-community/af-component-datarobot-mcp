@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""The error results a proxied tool call can end with.
+"""The error results a tool call can end with when a token broker refuses.
 
 Each is a tool result with ``isError`` set, so the model sees it and can act (follow a
 link, retry later), and a structured body a client can read:
@@ -23,9 +23,6 @@ link, retry later), and a structured body a client can read:
   ``consentUrl`` is where to do it.
 - ``not_granted``: the token broker refused; ``reason`` is its code.
 - ``broker_unavailable``: the token broker couldn't answer; ``retryAfter`` in seconds.
-- ``upstream_unavailable``: the upstream couldn't be reached or failed; ``upstream`` is its id.
-- ``loop_detected``, ``too_many_hops``, ``deadline_exceeded``: refused by the proxy
-  chain check; ``path`` is the chain.
 """
 
 from __future__ import annotations

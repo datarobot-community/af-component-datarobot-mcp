@@ -88,6 +88,15 @@ def smoke_drtools_datarobot() -> None:
     _absent(*CONNECTOR_TOOL_LIBS)
 
 
+def smoke_drtools_websearch() -> None:
+    """Check the web search tool families import, without the rest of the connectors."""
+    from datarobot_genai_mcp.drmcp.core.tool_config import ToolType
+
+    for tool_type in (ToolType.TAVILY, ToolType.PERPLEXITY):
+        _import_family(tool_type.value)
+    _absent("pypdf", *DATAROBOT_TOOL_LIBS)
+
+
 def smoke_drtools_connectors() -> None:
     """Check the connector tool families import."""
     from datarobot_genai_mcp.drmcp.core.tool_config import CONNECTOR_TOOL_TYPES
@@ -101,6 +110,7 @@ SMOKES = {
     "drmcp": smoke_drmcp,
     "drmcp-builtin": smoke_drmcp_builtin,
     "drtools-datarobot": smoke_drtools_datarobot,
+    "drtools-websearch": smoke_drtools_websearch,
     "drtools-connectors": smoke_drtools_connectors,
 }
 

@@ -15,9 +15,10 @@
 """Who may import whom inside this code.
 
 ``drmcp`` is the template's server and only the template runs it. ``drmcpbase``,
-``drmcputils`` and ``drtools`` are also run by global-mcp, which installs them as a
-package. A shared package that imported ``drmcp`` would pull the template's server into
-global-mcp, and every change to that server would become a change to the shared code.
+``drmcputils`` and ``drtools`` are also run by DataRobot's hosted MCP server, which installs
+them as a package. A shared package that imported ``drmcp`` would pull the template's server
+into the hosted server, and every change to that server would become a change to the shared
+code.
 """
 
 import ast

@@ -28,8 +28,6 @@ from fastmcp.resources import Resource
 from fastmcp.tools import Tool
 from starlette.middleware import Middleware
 
-from datarobot_genai_mcp.drmcp.core.auth.principal import ExternalTokenVerifier
-from datarobot_genai_mcp.drmcp.core.auth.principal import PrincipalMiddleware
 from datarobot_genai_mcp.drmcp.core.lineage.enums import LRSEnvVarIsNotSetError
 from datarobot_genai_mcp.drmcp.core.lineage.manager import LineageManager
 from datarobot_genai_mcp.drmcp.core.middleware import GeneralOAuthClaimValidationMiddleware
@@ -46,29 +44,15 @@ from datarobot_genai_mcp.drmcpbase.fastmcp_transforms import unfiltered_catalog_
 from datarobot_genai_mcp.drmcpbase.fastmcp_transforms.utils import MCP_ENABLE_DYNAMIC_TOOLS_HEADER
 from datarobot_genai_mcp.drmcpbase.fastmcp_transforms.utils import MCP_MODE_HEADER
 from datarobot_genai_mcp.drmcpbase.fastmcp_transforms.utils import MCP_TOOLS_HEADER
-from datarobot_genai_mcp.drmcpbase.upstreams import ProxyLoopGuard
-from datarobot_genai_mcp.drmcpbase.upstreams import UpstreamConfigError
-from datarobot_genai_mcp.drmcpbase.upstreams import UpstreamKind
-from datarobot_genai_mcp.drmcpbase.upstreams import UpstreamProvider
-from datarobot_genai_mcp.drmcpbase.upstreams import UpstreamSpec
-from datarobot_genai_mcp.drmcpbase.upstreams import deployment_mcp_url
-from datarobot_genai_mcp.drmcpbase.upstreams import proxy_tool_name
-from datarobot_genai_mcp.drmcpbase.upstreams.consent import TokenRefusalMiddleware
-from datarobot_genai_mcp.drmcpbase.upstreams.metadata import PublishedUpstream
-from datarobot_genai_mcp.drmcpbase.upstreams.metadata import find_loop
-from datarobot_genai_mcp.drmcpbase.upstreams.metadata import read_published_metadata
-from datarobot_genai_mcp.drmcputils import proxy_chain
-from datarobot_genai_mcp.drmcputils.auth import process_datarobot_token
 from datarobot_genai_mcp.drmcputils.credentials import get_credentials
 from datarobot_genai_mcp.drmcputils.log_redaction import redact_secrets
 from datarobot_genai_mcp.drmcputils.routes import TrailingSlashNormalizer
-from datarobot_genai_mcp.drmcputils.token_broker import TokenBroker
-from datarobot_genai_mcp.drmcputils.token_broker import install_token_broker
 
 from .clients import RequestHeadersMiddleware
 from .config import MCPServerConfig
 from .config import get_config
 from .constants import MCP_PATH_ENDPOINT
+from .dr_mcp_server_logo import app_release_version
 from .dr_mcp_server_logo import log_server_custom_banner
 from .drtools_registry import load_tool_families
 from .dynamic_prompts.register import register_prompts_from_datarobot_prompt_management
@@ -260,8 +244,6 @@ class DataRobotMCPServer:
         enable_dynamic_prompts: bool = True,
         enable_lineage_sync: bool = True,
         packaged_tools: DatarobotPackagedTools | None = None,
-        upstreams: Sequence[UpstreamSpec] | None = None,
-        token_broker: TokenBroker | None = None,
         http_middleware: Sequence[Middleware] | None = None,
     ):
         """
@@ -287,11 +269,6 @@ class DataRobotMCPServer:
                 ``MCP_LINEAGE_ENABLED`` (default true) to run.
             packaged_tools: Mount DataRobot's packaged tools in-process (see
                 :class:`DatarobotPackagedTools`). Needs ``datarobot-genai-mcp[drmcp-builtin]``.
-            upstreams: Upstream MCP servers whose tools this server serves, each under
-                its namespace (see :class:`UpstreamSpec`; ``load_upstreams()`` reads
-                ``app/upstreams.yaml`` or ``MCP_UPSTREAMS``).
-            token_broker: Mints tokens for ``minted`` upstreams, and for
-                ``connect_token()`` / ``on_behalf()`` in tools. Installed process-wide.
             http_middleware: The project's own Starlette middleware for the served HTTP
                 app, outermost first. It runs once the request path is settled and
                 before the server authenticates the caller.
@@ -303,10 +280,7 @@ class DataRobotMCPServer:
         self._enable_dynamic_prompts = enable_dynamic_prompts
         self._enable_lineage_sync = enable_lineage_sync
         self._packaged_tools = packaged_tools
-        self._upstreams = tuple(upstreams or ())
-        self._token_broker = token_broker
         self._http_middleware = tuple(http_middleware or ())
-        self._upstream_provider: UpstreamProvider | None = None
 
         # Initialize config and logging
         self._config = get_config()
@@ -361,6 +335,9 @@ class DataRobotMCPServer:
         else:
             self._loaded_tool_types = []
 
+        # The project's release, for the start banner: read from its project file.
+        self.release_version = app_release_version(additional_module_paths)
+
         # Load additional recipe user modules if provided
         if additional_module_paths:
             for directory, package_prefix in additional_module_paths:
@@ -372,9 +349,6 @@ class DataRobotMCPServer:
         if packaged_tools is not None:
             self._mount_packaged_tools(packaged_tools)
 
-        # This server as a client of other MCP servers (plan 2).
-        self._configure_outbound(token_broker)
-
         # Register HTTP routes if using streamable-http transport
         if transport == "streamable-http":
             register_routes(
@@ -382,9 +356,6 @@ class DataRobotMCPServer:
                 loaded_tool_types=self._loaded_tool_types,
                 dynamic_tools=self._enable_dynamic_tools,
                 dynamic_prompts=self._enable_dynamic_prompts,
-                published_upstreams=self._upstream_provider.published_upstreams()
-                if self._upstream_provider
-                else (),
             )
             clashes = find_project_route_clashes(self._mcp)
             if clashes:
@@ -402,87 +373,6 @@ class DataRobotMCPServer:
             # hard failure — the block is optional metadata, and refusing to
             # start would turn a typo in it into a full outage.
             build_protected_resource_metadata_config()
-
-    def _replace_middleware(self, middleware: Any) -> None:
-        """Add *middleware*, replacing any earlier one of its type (a server built twice
-        on the shared instance must not run it twice).
-        """
-        current = getattr(self._mcp, "middleware", None)
-        if isinstance(current, list):
-            current[:] = [m for m in current if type(m) is not type(middleware)]
-        self._mcp.add_middleware(middleware)
-
-    def _configure_outbound(self, token_broker: TokenBroker | None) -> None:
-        """Set up the loop guard, refusal results, the principal and the upstreams."""
-        # Every server takes part in the proxy chain: it refuses a request that already
-        # came through it, came through too many servers, or is past its deadline.
-        self._replace_middleware(ProxyLoopGuard())
-        self._replace_middleware(TokenRefusalMiddleware())
-        if token_broker is not None:
-            install_token_broker(token_broker)
-            self._replace_middleware(PrincipalMiddleware(verifier=self._external_token_verifier()))
-        if not self._upstreams:
-            return
-        provider = UpstreamProvider(
-            self._upstreams,
-            token_broker=token_broker,
-            datarobot_endpoint=self._credentials.datarobot.datarobot_endpoint,
-        )
-        existing = {tool.name for tool in run_sync(self._mcp.list_tools(run_middleware=False))}
-        snapshot_names = [
-            proxy_tool_name(spec.namespace, entry.name)
-            for spec in self._upstreams
-            for entry in spec.tool_snapshot or ()
-        ]
-        if clashes := sorted(existing.intersection(snapshot_names)):
-            raise UpstreamConfigError(
-                f"Upstream tools clash with this server's own: {', '.join(clashes)}."
-            )
-        self._mcp.add_provider(provider)
-        self._upstream_provider = provider
-        self._logger.info(
-            "Serving upstreams: %s", ", ".join(f"{s.id} ({s.kind.value})" for s in self._upstreams)
-        )
-
-    def _external_token_verifier(self) -> ExternalTokenVerifier | None:
-        servers = (self._config.mcp_oauth_authorization_servers or "").split(",")
-        issuer = self._config.mcp_external_token_issuer or servers[0].strip() or None
-        return ExternalTokenVerifier.from_settings(
-            issuer=issuer,
-            jwks_uri=self._config.mcp_external_token_jwks_url,
-            audience=self._config.mcp_xaa_token_audience,
-        )
-
-    async def _check_upstream_loops(self) -> None:
-        """Refuse to start when a DataRobot deployment upstream leads back here.
-
-        Walks what each deployment publishes in its ``/metadata``, read with this
-        server's own DataRobot credential. A deployment that doesn't answer is a dead
-        end, not a loop; the request-time chain still guards it.
-        """
-        provider, self_node = self._upstream_provider, proxy_chain.node_id()
-        if provider is None or self_node is None:
-            return
-        if not any(s.kind == UpstreamKind.DR_MCP_DEPLOYMENT for s in provider.upstreams):
-            return
-        token = process_datarobot_token()
-        authorization = f"Bearer {token}" if token else None
-        endpoint = self._credentials.datarobot.datarobot_endpoint
-        prefix = proxy_chain.deployment_node("")
-
-        async def upstreams_of(node: str) -> Sequence[PublishedUpstream] | None:
-            if not node.startswith(prefix):
-                return None
-            published = await read_published_metadata(
-                deployment_mcp_url(endpoint, node[len(prefix) :]), authorization=authorization
-            )
-            return published.upstreams if published else None
-
-        path = await find_loop(self_node, [spec.node for spec in provider.upstreams], upstreams_of)
-        if path is not None:
-            raise UpstreamConfigError(
-                f"An upstream leads back to this server: {' -> '.join(path)}."
-            )
 
     def _configure_mcp_capabilities(self) -> None:
         """Declare the capabilities this server adds to FastMCP's."""
@@ -588,9 +478,6 @@ class DataRobotMCPServer:
             # these declarations per tools/call.
             asyncio.run(wire_scopes(self._mcp))
 
-            # Refuse upstreams that lead back to this server, before serving anything.
-            asyncio.run(self._check_upstream_loops())
-
             # Create event loop for async operations
             loop = asyncio.new_event_loop()
             if loop_exception_handler is not None:
@@ -608,6 +495,7 @@ class DataRobotMCPServer:
                         tools_count=tools_count,
                         prompts_count=prompts_count,
                         resources_count=resources_count,
+                        release_version=self.release_version,
                     )
 
                 if self._mcp_transport == "stdio":
@@ -728,8 +616,6 @@ def create_mcp_server(
     enable_dynamic_prompts: bool = True,
     enable_lineage_sync: bool = True,
     packaged_tools: DatarobotPackagedTools | None = None,
-    upstreams: Sequence[UpstreamSpec] | None = None,
-    token_broker: TokenBroker | None = None,
     http_middleware: Sequence[Middleware] | None = None,
 ) -> DataRobotMCPServer:
     """
@@ -754,10 +640,6 @@ def create_mcp_server(
         packaged_tools: Mount DataRobot's packaged tools in-process, e.g.
             ``DatarobotPackagedTools(tools="dr_predictive")`` or
             ``DatarobotPackagedTools.from_env()``. Needs ``datarobot-genai-mcp[drmcp-builtin]``.
-        upstreams: Serve these upstream MCP servers' tools, each under its namespace, e.g.
-            ``load_upstreams()`` (``app/upstreams.yaml`` or ``MCP_UPSTREAMS``).
-        token_broker: Mints the tokens ``minted`` upstreams, ``connect_token()`` and
-            ``on_behalf()`` need. Installed process-wide.
         http_middleware: Your own Starlette middleware for the served HTTP app, e.g.
             ``[Middleware(CORSMiddleware, allow_origins=[...])]``. It runs once the
             request path is settled and before the server authenticates the caller.
@@ -802,7 +684,5 @@ def create_mcp_server(
         enable_dynamic_prompts=enable_dynamic_prompts,
         enable_lineage_sync=enable_lineage_sync,
         packaged_tools=packaged_tools,
-        upstreams=upstreams,
-        token_broker=token_broker,
         http_middleware=http_middleware,
     )

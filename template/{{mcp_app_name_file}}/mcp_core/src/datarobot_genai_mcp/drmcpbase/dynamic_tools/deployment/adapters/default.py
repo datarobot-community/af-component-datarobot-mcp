@@ -57,7 +57,7 @@ class Metadata(MetadataBase):
         input_schema = self.metadata.get("input_schema")
         if not input_schema or not isinstance(input_schema, dict):
             raise ValueError(
-                "Deployment missing required 'inputSchema' field in /info/ metadata. "
+                "Deployment missing required 'input_schema' field in /info/ metadata. "
                 "This field is required for MCP Server to route tool requests correctly."
             )
         return dict(input_schema)

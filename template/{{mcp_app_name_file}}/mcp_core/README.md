@@ -12,8 +12,6 @@ The code behind DataRobot MCP servers: `drmcp`, `drmcpbase`, `drmcputils` and `d
 uv add "datarobot-genai-mcp[drmcp] @ git+https://github.com/datarobot-community/datarobot-mcp-template@<tag>#subdirectory=dr_mcp/mcp_core"
 ```
 
-Inside DataRobot, `datarobot-genai-mcp` is also published to Artifactory, where global-mcp installs it from.
-
 ### Extras
 
 | Extra | What it adds |
@@ -21,9 +19,10 @@ Inside DataRobot, `datarobot-genai-mcp` is also published to Artifactory, where 
 | `[drmcp]` | The MCP server framework for your own tools, with no tool library |
 | `[drmcp-builtin]` | `[drmcp]` plus DataRobot's own tools; what `datarobot-mcp` runs |
 | `[drtools-datarobot]` | The tool families that call DataRobot (predictive, workloads, files, vector databases, Use Cases, docs) |
-| `[drtools-connectors]` | The tool families that call third-party services (Jira, Confluence, Google Drive, Microsoft Graph, Tavily, Perplexity) |
+| `[drtools-websearch]` | The web search tool families (Tavily, Perplexity) |
+| `[drtools-connectors]` | The tool families that call third-party services: `[drtools-websearch]` plus Jira, Confluence, Google Drive and Microsoft Graph |
 | `[drtools]` | Every tool family |
-| `[drmcpbase]` | The base pieces global-mcp builds on |
+| `[drmcpbase]` | The framework the shared packages build on (FastMCP), without the template's server; `[drmcp]` includes it |
 
 ### Moving from datarobot-genai
 
@@ -40,9 +39,9 @@ A few internal modules are not where `datarobot-genai` had them, because each no
 | In datarobot-genai | Now |
 |---|---|
 | `drmcpbase.oauth_protected_resource_metadata` | `drmcp.core.oauth_protected_resource_metadata` |
-| `drmcpbase.auth.jwt`, `drmcpbase.auth.principal`, the JWT errors of `drmcpbase.auth.exceptions` | `drmcp.core.auth` |
+| `drmcpbase.auth.jwt`, the JWT errors of `drmcpbase.auth.exceptions` | `drmcp.core.auth` |
 | `drmcpbase.tool_metrics`, `drmcpbase.datarobot_otel_metrics` | `drmcp.core` |
-| `drmcpbase.mcp_providers`, `drmcpbase.feature_flags`, `drmcpbase.auth.enums` and the bearer-header errors | Not in this package: they are part of global-mcp. To serve another MCP server's tools, see [docs/upstreams.md](docs/upstreams.md) |
+| `drmcpbase.mcp_providers`, `drmcpbase.feature_flags`, `drmcpbase.auth.enums` and the bearer-header errors | Not in this package: they are part of DataRobot's hosted MCP server |
 
 Both packages can be installed side by side without clashing.
 
@@ -57,7 +56,7 @@ Behaviour that differs from `datarobot-genai`:
 | Package | Who runs it |
 |---|---|
 | `drmcp` | The template's server: `create_mcp_server`, its settings, start-up, OAuth metadata, metrics and the `datarobot-mcp` command |
-| `drmcpbase`, `drmcputils`, `drtools` | Every DataRobot MCP server, the template's and global-mcp's: the tools, and the framework pieces both build on |
+| `drmcpbase`, `drmcputils`, `drtools` | Every DataRobot MCP server, the template's and DataRobot's hosted one: the tools, and the framework pieces both build on |
 
 The shared packages never import `drmcp`; a test (`tests/test_package_boundaries.py`) keeps it that way.
 

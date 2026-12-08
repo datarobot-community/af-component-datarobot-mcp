@@ -70,7 +70,7 @@ auth_config:
       Config mode supports API-key and token-based tools only.
       OAuth 2 tools (Google Drive, Microsoft Graph) are not supported in config mode;
       use HTTP auth (default) for them: each call brings the caller's provider token in
-      its x-datarobot-<provider>-access-token header, or a token broker mints it.
+      its x-datarobot-<provider>-access-token header.
       Use config mode only for a personal agent that is not shared with other users;
       otherwise everyone will use tools with the owner's API keys.
     optional: true

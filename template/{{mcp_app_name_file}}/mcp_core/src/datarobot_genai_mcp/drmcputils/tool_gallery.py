@@ -85,7 +85,7 @@ _PROVIDER_NAMES: dict[str, str] = {
 #   - USER_TOOL_DEPLOYMENT: DataRobot deployment tools (CustomModelToolProvider). They are
 #     DataRobot-served, hosted; bucketed under ``dr_dynamic_tools``.
 #   - PROXIED_USER_MCP and PROXIED_MCP: tools proxied from a user's own MCP server
-#     (UserMCPProvider) and from a configured upstream (UpstreamProvider). They are served
+#     (UserMCPProvider) and from another MCP server. They are served
 #     outside the DataRobot API, so ``provider = third_party``, hosted. They carry no
 #     category (``None``) — the former ``dr_proxied_user_mcp`` bucket was removed.
 # BUILT_IN_TOOL deliberately has no row: built-ins are classified by the static taxonomy

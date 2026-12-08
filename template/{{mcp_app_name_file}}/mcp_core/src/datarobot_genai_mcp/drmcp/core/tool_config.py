@@ -160,6 +160,9 @@ CONNECTOR_TOOL_TYPES: tuple[ToolType, ...] = (
 )
 """Families that call third-party services. Never served by the packaged server."""
 
+WEB_SEARCH_TOOL_TYPES: tuple[ToolType, ...] = (ToolType.TAVILY, ToolType.PERPLEXITY)
+"""The connector families whose libraries the `drtools-websearch` extra installs."""
+
 
 def tool_types_from_names(names: Sequence[str]) -> list[ToolType]:
     """Turn family names (``ToolType`` values such as ``"predictive"``) into tool types.

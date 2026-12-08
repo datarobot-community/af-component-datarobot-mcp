@@ -117,7 +117,9 @@ class TestLoadDrtoolsRegistryImportFailure:
             ("datarobot_genai_mcp.drtools.predictive.data", "drmcp-builtin"),
             ("datarobot_genai_mcp.drtools.dr_docs.tools", "drmcp-builtin"),
             ("datarobot_genai_mcp.drtools.jira.tools", "drtools-connectors"),
-            ("datarobot_genai_mcp.drtools.tavily.tools", "drtools-connectors"),
+            ("datarobot_genai_mcp.drtools.gdrive.tools", "drtools-connectors"),
+            ("datarobot_genai_mcp.drtools.tavily.tools", "drtools-websearch"),
+            ("datarobot_genai_mcp.drtools.perplexity.tools", "drtools-websearch"),
         ],
     )
     def test_install_hint_names_the_family_extra(self, module: str, extra: str) -> None:

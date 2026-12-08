@@ -24,8 +24,8 @@ token must cover, combined across every declaration spelling and read with
 ``drmcpbase.oauth_scopes.declared_scopes_of_component``, the same function the
 scope-validation middleware enforces with, so what is reported is what is enforced.
 
-global-mcp and user-mcp both call ``register_static_routes`` from this module.
-Tool Sets remain global-mcp-only at ``/toolGallery/toolSets/*``.
+DataRobot's hosted MCP server and user-mcp both call ``register_static_routes`` from
+this module. Tool Sets remain hosted-server-only at ``/toolGallery/toolSets/*``.
 """
 
 import logging

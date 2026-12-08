@@ -20,7 +20,7 @@ class DataRobotMCPToolCategory(Enum):
     BUILT_IN_TOOL = auto()  # tools as a wrapper of external service
     USER_TOOL_DEPLOYMENT = auto()  # DataRobot deployment tools loaded dynamically per user
     PROXIED_USER_MCP = auto()  # tools proxied from a user's own deployed MCP server
-    PROXIED_MCP = auto()  # tools proxied from a configured upstream MCP server (UpstreamProvider)
+    PROXIED_MCP = auto()  # tools proxied from another MCP server
 
     @staticmethod
     def from_string(enum_str: str) -> "DataRobotMCPToolCategory":

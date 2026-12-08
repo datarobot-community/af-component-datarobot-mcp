@@ -60,9 +60,9 @@ class TestShape:
         assert json.loads(json.dumps(catalog)) == catalog
 
 
-# Leaf categories global-mcp registers — derived from the single source of truth
-# (GLOBAL_MCP_PACKAGE_CATEGORIES). The global-mcp cross-check test guards this against actual
-# registration; here we assert the catalog advertises exactly these and nothing from the
+# Leaf categories the hosted MCP server registers — derived from the single source of truth
+# (GLOBAL_MCP_PACKAGE_CATEGORIES). The hosted server's cross-check test guards this against
+# actual registration; here we assert the catalog advertises exactly these and nothing from the
 # not-yet-registered packages.
 _ENABLED_CATEGORIES = {
     "dr_catalog",
@@ -80,7 +80,7 @@ _ENABLED_CATEGORIES = {
 
 
 class TestExcludedSurface:
-    """Packages global-mcp does NOT register yet must not be advertised."""
+    """Packages the hosted MCP server does NOT register yet must not be advertised."""
 
     def test_connectors_are_excluded(self, names: set[str]) -> None:
         assert not (

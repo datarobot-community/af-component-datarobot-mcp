@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://github.com/datarobot/recipe-fastmcp-template">
+  <a href="https://github.com/datarobot-community/datarobot-mcp-template">
     <img src="./img/datarobot-logo.avif" width="600px" alt="DataRobot Logo"/>
   </a>
 </p>
@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="./LICENSE.txt">
-    <img src="https://img.shields.io/github/license/datarobot/recipe-fastmcp-template" alt="License">
+    <img src="https://img.shields.io/github/license/datarobot-community/datarobot-mcp-template" alt="License">
   </a>
   <a href="https://github.com/jlowin/fastmcp">
     <img src="https://img.shields.io/badge/FastMCP-2.12.2+-blue" alt="FastMCP">
@@ -314,8 +314,9 @@ cp {{mcp_app_name_file}}/.env .env
 
 ```bash
 
-# Optional: use an existing execution environment instead of building one from
-# {{mcp_app_name_file}}/Dockerfile. If this DataRobot doesn't have it, the build runs instead.
+# Optional: use an existing execution environment (platform name, id or its own
+# name) instead of building one from {{mcp_app_name_file}}/Dockerfile. If this DataRobot doesn't
+# have it, or can't look it up, the build runs instead, with a warning.
 # export DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT="[DataRobot] Python 3 MCP"
 # Optional version pin; empty uses the environment's latest version.
 # export DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT_VERSION_ID=""
@@ -613,6 +614,13 @@ The project was made from template 11.14 or older and was deployed on a version 
 </details>
 
 <details>
+<summary>Deploy warns that a lookup in <code>executionEnvironments/</code> failed</summary>
+
+Some DataRobot installs do not let the API key read execution environments. The deploy then warns, names the setting and the error, and carries on: it builds the execution environment from `{{mcp_app_name_file}}/Dockerfile`, or uses the latest version when only the version pin could not be read. No action is needed unless the install also refuses to create execution environments; then the deploy stops at that resource with DataRobot's error.
+
+</details>
+
+<details>
 <summary>Tools not showing up in client</summary>
 
 1. Check server logs for tool registration errors
@@ -629,7 +637,7 @@ If you encounter issues or have questions:
 - **FastMCP Documentation**: [GitHub Repository](https://github.com/jlowin/fastmcp)
 - **MCP Protocol**: [Model Context Protocol Specification](https://modelcontextprotocol.io/)
 - **DataRobot Support**: [Contact Support](https://docs.datarobot.com/en/docs/get-started/troubleshooting/general-help.html)
-- **Open an Issue**: [GitHub Issues](https://github.com/datarobot/recipe-fastmcp-template/issues)
+- **Open an Issue**: [GitHub Issues](https://github.com/datarobot-community/datarobot-mcp-template/issues)
 - **Security Issues**: Email oss-community-management@datarobot.com
 
 # Contributions

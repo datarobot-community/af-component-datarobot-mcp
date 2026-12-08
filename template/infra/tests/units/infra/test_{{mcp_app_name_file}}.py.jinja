@@ -17,10 +17,16 @@ import sys
 import zipfile
 from collections import namedtuple
 from pathlib import Path
+from typing import cast
 from unittest.mock import MagicMock, Mock, PropertyMock, patch
 
 import pytest
+import requests
+from datarobot.enums import EXECUTION_ENVIRONMENT_VERSION_BUILD_STATUS
+from datarobot.errors import ClientError, ServerError
+from datarobot_pulumi_utils.schema.exec_envs import RuntimeEnvironment
 
+import infra.{{mcp_app_name_file}}_infra.mcp_execution_environment as mcp_ee
 from dev_tools.lineage.pulumi_managers import (
     MCPPromptMetadataPulumiManager,
     MCPResourceMetadataPulumiManager,
@@ -309,9 +315,14 @@ def test_execution_environment_pinned_set(monkeypatch):
 
 
 def test_execution_environment_custom_set(monkeypatch):
-    """Test execution environment when DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT is set to a custom value."""
+    """A custom environment's own name is looked up and used by its id."""
     monkeypatch.setenv(
         "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT", "Custom Execution Environment"
+    )
+    custom = MagicMock(id="custom-ee-id", created="2026-11-01T00:00:00Z")
+    custom.name = "Custom Execution Environment"
+    monkeypatch.setattr(
+        "datarobot.ExecutionEnvironment.list", MagicMock(return_value=[custom])
     )
 
     import importlib
@@ -321,14 +332,13 @@ def test_execution_environment_custom_set(monkeypatch):
     importlib.reload(mcp_infra)
 
     mcp_infra.pulumi.info.assert_any_call(
-        "Using existing execution environment: Custom Execution Environment"
-        " Version ID: None"
+        "Using existing execution environment: custom-ee-id Version ID: None"
     )
 
     mcp_infra.pulumi_datarobot.ExecutionEnvironment.get.assert_called_once()
     _args, kwargs = mcp_infra.pulumi_datarobot.ExecutionEnvironment.get.call_args
 
-    assert kwargs["id"] == "Custom Execution Environment"
+    assert kwargs["id"] == "custom-ee-id"
     assert kwargs["version_id"] is None
 
     mcp_infra.pulumi_datarobot.ExecutionEnvironment.assert_not_called()
@@ -599,34 +609,282 @@ def test_execution_environment_missing_python3_mcp_builds_from_dockerfile(monkey
     assert "docker_context_path" in kwargs
 
 
-def test_execution_environment_lookup_failure_stops_the_run(monkeypatch):
-    """A failed lookup (a timeout, a rejected key) is not "missing": nothing is built."""
+# What a DataRobot without access to /executionEnvironments answers: a rejected or
+# missing route, a server error, or no answer at all.
+LOOKUP_FAILURES = [
+    pytest.param(ClientError("403 client error: Forbidden", 403), id="403"),
+    pytest.param(ClientError("404 client error: Not Found", 404), id="404"),
+    pytest.param(ServerError("503 server error: Unavailable", 503), id="5xx"),
+    pytest.param(requests.exceptions.ConnectTimeout("connect timed out"), id="timeout"),
+    pytest.param(requests.exceptions.ConnectionError("refused"), id="connection"),
+]
+# The custom model route and the workload generated-Dockerfile route.
+ROUTE_SUFFIXES = [
+    pytest.param("", id="custom-model"),
+    pytest.param(" [Workload Generated Dockerfile]", id="workload"),
+]
+PINNED_ENVIRONMENT_ID = "0123456789abcdef01234567"
+PINNED_VERSION_ID = "690cd2f698419673f938f7c4"
+
+
+def _environment_mock() -> MagicMock:
+    """pulumi_datarobot.ExecutionEnvironment, replaced by the autouse fixture."""
+    return cast(MagicMock, mcp_ee.pulumi_datarobot.ExecutionEnvironment)
+
+
+def _warn_mock() -> MagicMock:
+    """pulumi.warn, replaced by the autouse fixture."""
+    return cast(MagicMock, mcp_ee.pulumi.warn)
+
+
+def _provision(suffix: str):
+    _environment_mock().reset_mock()
+    _warn_mock().reset_mock()
+    return mcp_ee.provision_mcp_execution_environment(
+        "[unittest] [{{mcp_app_name_file}}]", resource_name_suffix=suffix
+    )
+
+
+def _only_warning() -> str:
+    _warn_mock().assert_called_once()
+    return _warn_mock().call_args[0][0]
+
+
+def _assert_built_from_dockerfile() -> None:
+    _environment_mock().get.assert_not_called()
+    _environment_mock().assert_called_once()
+    _args, kwargs = _environment_mock().call_args
+    assert "docker_context_path" in kwargs
+
+
+@pytest.mark.parametrize("suffix", ROUTE_SUFFIXES)
+@pytest.mark.parametrize("failure", LOOKUP_FAILURES)
+def test_failed_name_search_builds_from_dockerfile(monkeypatch, failure, suffix):
+    """A failed search for a canonical name warns, then builds the environment."""
     monkeypatch.setenv(
         "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT", "[DataRobot] Python 3 MCP"
     )
-
-    import importlib
-
-    from datarobot_pulumi_utils.schema.exec_envs import RuntimeEnvironment
-
-    import infra.{{mcp_app_name_file}} as mcp_infra
-
-    mcp_infra.pulumi_datarobot.ExecutionEnvironment.reset_mock()
+    monkeypatch.setenv(
+        "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT_VERSION_ID", PINNED_VERSION_ID
+    )
     lookup_failed = ValueError("Could not find the Execution Environment ID")
-    lookup_failed.__cause__ = ConnectionError("timed out")
-    with (
-        patch.object(
-            RuntimeEnvironment,
-            "id",
-            new_callable=PropertyMock,
-            side_effect=lookup_failed,
-        ),
-        pytest.raises(ValueError, match="Could not find the Execution Environment ID"),
-    ):
-        importlib.reload(mcp_infra)
+    lookup_failed.__cause__ = failure
+    version_get = MagicMock()
+    monkeypatch.setattr("datarobot.ExecutionEnvironmentVersion.get", version_get)
 
-    mcp_infra.pulumi_datarobot.ExecutionEnvironment.assert_not_called()
-    mcp_infra.pulumi_datarobot.ExecutionEnvironment.get.assert_not_called()
+    with patch.object(
+        RuntimeEnvironment,
+        "id",
+        new_callable=PropertyMock,
+        side_effect=lookup_failed,
+    ):
+        _provision(suffix)
+
+    warning = _only_warning()
+    assert "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT" in warning
+    assert "[DataRobot] Python 3 MCP" in warning
+    assert "GET executionEnvironments/" in warning
+    assert str(failure) in warning
+    assert "app's Dockerfile" in warning
+    _assert_built_from_dockerfile()
+    version_get.assert_not_called()
+
+
+@pytest.mark.parametrize("suffix", ROUTE_SUFFIXES)
+@pytest.mark.parametrize("failure", LOOKUP_FAILURES)
+def test_failed_read_of_a_pinned_id_builds_from_dockerfile(
+    monkeypatch, failure, suffix
+):
+    """A pinned id DataRobot cannot read is named in a warning, then the build runs:
+    the provider read, which Python cannot catch, is never registered."""
+    monkeypatch.setenv(
+        "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT", PINNED_ENVIRONMENT_ID
+    )
+    monkeypatch.setattr(
+        "datarobot.ExecutionEnvironment.get", MagicMock(side_effect=failure)
+    )
+
+    _provision(suffix)
+
+    warning = _only_warning()
+    assert "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT" in warning
+    assert f"GET executionEnvironments/{PINNED_ENVIRONMENT_ID}/" in warning
+    assert str(failure) in warning
+    assert "not used" in warning
+    assert "app's Dockerfile" in warning
+    _assert_built_from_dockerfile()
+
+
+@pytest.mark.parametrize("suffix", ROUTE_SUFFIXES)
+def test_pinned_id_that_reads_is_used(monkeypatch, suffix):
+    monkeypatch.setenv(
+        "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT", PINNED_ENVIRONMENT_ID
+    )
+    environment_get = MagicMock()
+    monkeypatch.setattr("datarobot.ExecutionEnvironment.get", environment_get)
+
+    _provision(suffix)
+
+    environment_get.assert_called_once_with(PINNED_ENVIRONMENT_ID)
+    _warn_mock().assert_not_called()
+    _environment_mock().assert_not_called()
+    _args, kwargs = _environment_mock().get.call_args
+    assert kwargs["id"] == PINNED_ENVIRONMENT_ID
+
+
+@pytest.mark.parametrize("suffix", ROUTE_SUFFIXES)
+@pytest.mark.parametrize("failure", LOOKUP_FAILURES)
+def test_failed_version_read_uses_the_latest_version(monkeypatch, failure, suffix):
+    """A version pin DataRobot cannot read is named in a warning; the environment
+    found by name is used at its latest version."""
+    monkeypatch.setenv(
+        "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT", "[DataRobot] Python 3 MCP"
+    )
+    monkeypatch.setenv(
+        "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT_VERSION_ID", PINNED_VERSION_ID
+    )
+    monkeypatch.setattr(
+        "datarobot.ExecutionEnvironmentVersion.get", MagicMock(side_effect=failure)
+    )
+
+    _provision(suffix)
+
+    warning = _only_warning()
+    assert "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT_VERSION_ID" in warning
+    assert (
+        f"GET executionEnvironments/python-3-mcp-id/versions/{PINNED_VERSION_ID}/"
+        in warning
+    )
+    assert str(failure) in warning
+    assert "latest version" in warning
+    _environment_mock().assert_not_called()
+    _args, kwargs = _environment_mock().get.call_args
+    assert kwargs["id"] == "python-3-mcp-id"
+    assert kwargs["version_id"] is None
+
+
+def _environments_named(*names: str) -> list[MagicMock]:
+    environments = []
+    for index, name in enumerate(names):
+        environment = MagicMock(id=f"ee-{index}", created="2026-11-01T00:00:00Z")
+        environment.name = name
+        environments.append(environment)
+    return environments
+
+
+@pytest.mark.parametrize("suffix", ROUTE_SUFFIXES)
+def test_custom_name_found_is_used_with_its_version_pin(monkeypatch, suffix):
+    monkeypatch.setenv("DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT", "Team MCP EE")
+    monkeypatch.setenv(
+        "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT_VERSION_ID", PINNED_VERSION_ID
+    )
+    listing = MagicMock(
+        return_value=_environments_named("Team MCP EE (old)", "Team MCP EE")
+    )
+    monkeypatch.setattr("datarobot.ExecutionEnvironment.list", listing)
+    version_get = MagicMock(
+        return_value=MagicMock(
+            id=PINNED_VERSION_ID,
+            build_status=EXECUTION_ENVIRONMENT_VERSION_BUILD_STATUS.SUCCESS,
+        )
+    )
+    monkeypatch.setattr("datarobot.ExecutionEnvironmentVersion.get", version_get)
+
+    _provision(suffix)
+
+    listing.assert_called_once_with(search_for="Team MCP EE")
+    version_get.assert_called_once_with("ee-1", PINNED_VERSION_ID)
+    _warn_mock().assert_not_called()
+    _environment_mock().assert_not_called()
+    _args, kwargs = _environment_mock().get.call_args
+    assert kwargs["id"] == "ee-1"
+    assert kwargs["version_id"] == PINNED_VERSION_ID
+
+
+@pytest.mark.parametrize("suffix", ROUTE_SUFFIXES)
+def test_custom_name_not_found_builds_from_dockerfile(monkeypatch, suffix):
+    """Only an exact name counts; a missing one warns, then the build runs."""
+    monkeypatch.setenv("DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT", "Team MCP EE")
+    monkeypatch.setattr(
+        "datarobot.ExecutionEnvironment.list",
+        MagicMock(return_value=_environments_named("Team MCP EE (old)")),
+    )
+
+    _provision(suffix)
+
+    warning = _only_warning()
+    assert "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT='Team MCP EE'" in warning
+    assert "no execution environment" in warning
+    assert "app's Dockerfile" in warning
+    _assert_built_from_dockerfile()
+
+
+@pytest.mark.parametrize("suffix", ROUTE_SUFFIXES)
+@pytest.mark.parametrize("failure", LOOKUP_FAILURES)
+def test_failed_custom_name_search_builds_from_dockerfile(monkeypatch, failure, suffix):
+    monkeypatch.setenv("DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT", "Team MCP EE")
+    monkeypatch.setattr(
+        "datarobot.ExecutionEnvironment.list", MagicMock(side_effect=failure)
+    )
+
+    _provision(suffix)
+
+    warning = _only_warning()
+    assert "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT='Team MCP EE'" in warning
+    assert "GET executionEnvironments/" in warning
+    assert str(failure) in warning
+    assert "app's Dockerfile" in warning
+    _assert_built_from_dockerfile()
+
+
+def test_unbuilt_version_uses_the_latest_version(monkeypatch):
+    monkeypatch.setenv(
+        "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT", "[DataRobot] Python 3 MCP"
+    )
+    monkeypatch.setenv(
+        "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT_VERSION_ID", PINNED_VERSION_ID
+    )
+    unbuilt = MagicMock(id=PINNED_VERSION_ID, build_status="failed")
+    monkeypatch.setattr(
+        "datarobot.ExecutionEnvironmentVersion.get", MagicMock(return_value=unbuilt)
+    )
+
+    _provision("")
+
+    warning = _only_warning()
+    assert "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT_VERSION_ID" in warning
+    assert "'failed'" in warning
+    assert "latest version" in warning
+    _args, kwargs = _environment_mock().get.call_args
+    assert kwargs["version_id"] is None
+
+
+@pytest.mark.parametrize("suffix", ROUTE_SUFFIXES)
+@pytest.mark.parametrize("failure", LOOKUP_FAILURES)
+def test_failed_shared_name_search_creates_the_environment(
+    monkeypatch, failure, suffix
+):
+    """A failed search for the shared CI name warns, then creates the environment
+    instead of importing one."""
+    monkeypatch.delenv("DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT", raising=False)
+    monkeypatch.setenv("DATAROBOT_MCP_EXECUTION_ENVIRONMENT_NAME", "ci-shared-ee")
+    monkeypatch.setattr(
+        "datarobot.ExecutionEnvironment.list", MagicMock(side_effect=failure)
+    )
+
+    _provision(suffix)
+
+    warning = _only_warning()
+    assert "DATAROBOT_MCP_EXECUTION_ENVIRONMENT_NAME" in warning
+    assert "ci-shared-ee" in warning
+    assert "GET executionEnvironments/" in warning
+    assert str(failure) in warning
+    assert "app's Dockerfile" in warning
+    _assert_built_from_dockerfile()
+    _args, kwargs = _environment_mock().call_args
+    assert kwargs["name"] == "ci-shared-ee"
+    assert getattr(kwargs["opts"], "import_", None) is None
+    assert kwargs["opts"].retain_on_delete is True
 
 
 def test_execution_environment_python311_requested_but_missing_builds_from_dockerfile(

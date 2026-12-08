@@ -42,9 +42,6 @@ SWITCH_DEFAULTS: dict[str, Any] = {
     "enable_dynamic_prompts": True,
     "enable_lineage_sync": True,
     "packaged_tools": None,
-    # plan 2, contract C-2
-    "upstreams": None,
-    "token_broker": None,
     # the project's own HTTP middleware
     "http_middleware": None,
 }
@@ -122,7 +119,7 @@ class TestSignature:
     def test_newer_arguments_follow_the_older_ones(self) -> None:
         names = list(inspect.signature(create_mcp_server).parameters)
 
-        assert names[-4:] == ["packaged_tools", "upstreams", "token_broker", "http_middleware"]
+        assert names[-2:] == ["packaged_tools", "http_middleware"]
 
 
 class TestNativeToolTypes:

@@ -11,7 +11,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-from collections.abc import Mapping
 from collections.abc import Sequence
 from http import HTTPStatus
 from logging import getLogger
@@ -53,7 +52,6 @@ def register_routes(
     loaded_tool_types: Sequence[ToolType] | None = None,
     dynamic_tools: bool = True,
     dynamic_prompts: bool = True,
-    published_upstreams: Sequence[Mapping[str, str]] = (),
 ) -> None:
     """Register the server's REST routes.
 
@@ -65,28 +63,24 @@ def register_routes(
             DataRobot deployments as tools at runtime.
         dynamic_prompts: Also serve ``/registeredPrompts*``, which register Prompt
             Management prompts at runtime.
-        published_upstreams: The upstream MCP servers this server calls, as
-            ``{"id", "kind", "target"}``. ``/metadata`` publishes them as ``upstreams``,
-            so a server that would call this one can refuse a loop before it forms.
     """
-    upstreams_metadata = [dict(upstream) for upstream in published_upstreams]
     # The describe-the-server routes must report the same catalog to every caller, so
     # they read it through this rather than `mcp.list_tools()`: the catalog transform
     # would otherwise narrow them by the caller's own x-datarobot-mcp-* session headers,
     # and reject `mode=code` outright.
     unfiltered_catalog = unfiltered_catalog_provider(mcp)
 
-    # Static discovery routes (global-mcp serves the same paths at /static/*), mounted
-    # under this server's configured prefix.
+    # Static discovery routes (DataRobot's hosted MCP server serves the same paths at
+    # /static/*), mounted under this server's configured prefix.
     #
     # Ungated, deliberately and permanently. These routes describe the server to its own
     # operator; they were gated on ENABLE_MCP_TOOLS_GALLERY_SUPPORT for the *container's*
     # service account, and `register_gated_get` fails CLOSED to 404 — so a flag nobody
     # remembered turning on, on an account nobody was looking at, made a route that exists
     # indistinguishable from one that does not. It cost real time to diagnose on a
-    # deployed server. global-mcp still wires its own gate for /static/* and
-    # /toolGallery/toolSets/* in global_mcp.server, where the flag is per *caller* and the
-    # 404 is the intended answer.
+    # deployed server. The hosted MCP server still wires its own gate for /static/* and
+    # /toolGallery/toolSets/*, where the flag is per *caller* and the 404 is the intended
+    # answer.
     register_static_routes(
         mcp,
         base_path=prefix_mount_path("/static"),
@@ -119,17 +113,11 @@ def register_routes(
             # and once a present `x-datarobot-mcp-toolsets` header became a hard cap
             # (user-mcp registers no expander) it reported no tools at all.
             tools = await unfiltered_catalog()
-            # title, description, inputSchema and readOnly let a server that proxies
-            # this one list these tools from a snapshot, without calling them.
             tools_metadata = [
                 {
                     "name": tool.name,
                     "tags": sorted(list(get_tool_tags(tool))),
                     "toolCategory": (getattr(tool, "meta", None) or {}).get("tool_category"),
-                    "title": tool.title,
-                    "description": tool.description or "",
-                    "inputSchema": tool.parameters,
-                    "readOnly": tool.annotations.read_only_hint if tool.annotations else None,
                 }
                 for tool in tools
             ]
@@ -218,7 +206,6 @@ def register_routes(
                         "items": resources_metadata,
                         "count": len(resources_metadata),
                     },
-                    "upstreams": upstreams_metadata,
                     "config": safe_config,
                 },
             )

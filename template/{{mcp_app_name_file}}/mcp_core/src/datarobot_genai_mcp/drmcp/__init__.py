@@ -46,13 +46,6 @@ _EXPORTS: dict[str, str] = {
     "RUNTIME_PARAM_ENV_VAR_NAME_PREFIX": "datarobot_genai_mcp.drmcputils.constants",
     # User extensibility
     "request_user_dr_sdk": "datarobot_genai_mcp.drmcputils.clients.datarobot",
-    # Outbound tokens for the current caller (plan 2)
-    "connect_token": "datarobot_genai_mcp.drmcputils.token_broker",
-    "on_behalf": "datarobot_genai_mcp.drmcputils.token_broker",
-    "current_principal": "datarobot_genai_mcp.drmcputils.token_broker",
-    # Upstream MCP servers this server serves (plan 2)
-    "UpstreamSpec": "datarobot_genai_mcp.drmcpbase.upstreams",
-    "load_upstreams": "datarobot_genai_mcp.drmcpbase.upstreams",
     "dr_mcp_tool": "datarobot_genai_mcp.drmcp.core.mcp_instance",
     "dr_mcp_prompt": "datarobot_genai_mcp.drmcp.core.mcp_instance",
     "PromptInitArguments": "datarobot_genai_mcp.drmcp.core.mcp_instance",
@@ -109,15 +102,10 @@ if TYPE_CHECKING:
     from datarobot_genai_mcp.drmcp.test_utils.tool_base_ete import ToolBaseE2E
     from datarobot_genai_mcp.drmcp.test_utils.tool_base_ete import ToolCallTestExpectations
     from datarobot_genai_mcp.drmcpbase.oauth_scopes import require_scopes
-    from datarobot_genai_mcp.drmcpbase.upstreams import UpstreamSpec
-    from datarobot_genai_mcp.drmcpbase.upstreams import load_upstreams
     from datarobot_genai_mcp.drmcputils.clients.datarobot import request_user_dr_sdk
     from datarobot_genai_mcp.drmcputils.constants import RUNTIME_PARAM_ENV_VAR_NAME_PREFIX
     from datarobot_genai_mcp.drmcputils.credentials import ToolsAuthCredentials
     from datarobot_genai_mcp.drmcputils.credentials import get_credentials
-    from datarobot_genai_mcp.drmcputils.token_broker import connect_token
-    from datarobot_genai_mcp.drmcputils.token_broker import current_principal
-    from datarobot_genai_mcp.drmcputils.token_broker import on_behalf
 
 
 def __getattr__(name: str) -> Any:

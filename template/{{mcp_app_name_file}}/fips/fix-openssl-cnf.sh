@@ -1,8 +1,8 @@
 #!/bin/sh
 # Remove the Chainguard legacy provider from an OpenSSL config and make sure
-# OpenSSL's default provider is activated instead (SUB-213). Safe to run on a
-# stock Chainguard file, on one already patched buzok-style (legacy removed),
-# or blob-view-service-style (CHAINGUARD_LEGACY_ALLOWED = 0 plus default).
+# OpenSSL's default provider is activated instead. Safe to run on a stock
+# Chainguard file, on one where the legacy provider was already removed, or on
+# one that sets CHAINGUARD_LEGACY_ALLOWED = 0 and activates the default provider.
 # Running it twice gives the same file.
 set -eu
 cnf="${1:-/etc/ssl/openssl.cnf}"

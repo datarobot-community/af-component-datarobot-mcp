@@ -12,28 +12,31 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Single source of truth for the tools global-mcp exposes.
+"""Single source of truth for the tools DataRobot's hosted MCP server exposes.
 
 Both consumers read from here, so they cannot drift:
 
-- the global-mcp registry (``register_all_drtools``) — which drtools *packages* to load;
+- the hosted server's registry (``register_all_drtools``) — which drtools *packages* to load;
 - the ARD catalog (``get_global_mcp_prebuilt_tools``) — which *tools* to advertise.
 
 ``GLOBAL_MCP_PACKAGE_CATEGORIES`` replaces the per-package ``GLOBAL_MCP_ENABLED`` flags that
-used to live scattered across the drtools ``__init__`` files. Enabling a package for global-mcp
-is now a one-line edit here: add its drtools package name mapped to the leaf categories it
-contributes. ``GLOBAL_MCP_EXCLUDED_TOOLS`` is a per-tool safety net — names listed there are
-never registered and never advertised, even if their package/category is enabled.
+used to live scattered across the drtools ``__init__`` files. Enabling a package for the
+hosted server is now a one-line edit here: add its drtools package name mapped to the leaf
+categories it contributes. ``GLOBAL_MCP_EXCLUDED_TOOLS`` is a per-tool safety net — names
+listed there are never registered and never advertised, even if their package/category is
+enabled.
 
 Lives in ``drmcputils`` (the lowest, fastmcp-free layer) beside the taxonomy it derives from,
-so every layer above — and the global-mcp registry — can import it. Imports only the taxonomy.
+so every layer above — and the hosted server's registry — can import it. Imports only the
+taxonomy.
 """
 
 from datarobot_genai_mcp.drmcputils.categories import MCPToolCategory
 
 # ── SINGLE SOURCE OF TRUTH ───────────────────────────────────────────────────
 # drtools package (directory name under ``datarobot_genai_mcp.drtools``) → the leaf categories
-# it contributes. The keys are what global-mcp registers; the values drive what ARD advertises.
+# it contributes. The keys are what the hosted server registers; the values drive what ARD
+# advertises.
 GLOBAL_MCP_PACKAGE_CATEGORIES: dict[str, frozenset[MCPToolCategory]] = {
     "predictive": frozenset(
         {
@@ -55,13 +58,13 @@ GLOBAL_MCP_PACKAGE_CATEGORIES: dict[str, frozenset[MCPToolCategory]] = {
 # Per-tool opt-out applied on top of the enabled packages — the single place a specific tool is
 # blocked from being registered *and* advertised. This is the one source of truth for tool
 # exclusions (there is no per-tool metadata flag anymore).
-#   - file_upload: needs local disk access, so it must never be exposed by global-mcp. Listed
+#   - file_upload: needs local disk access, so the hosted server must never expose it. Listed
 #     now even though its package (files_api) isn't enabled yet, so it stays blocked if/when it is.
 GLOBAL_MCP_EXCLUDED_TOOLS: frozenset[str] = frozenset({"file_upload"})
 
 
 def global_mcp_enabled_packages() -> frozenset[str]:
-    """Return the drtools package names global-mcp registers."""
+    """Return the drtools package names the hosted MCP server registers."""
     return frozenset(GLOBAL_MCP_PACKAGE_CATEGORIES)
 
 

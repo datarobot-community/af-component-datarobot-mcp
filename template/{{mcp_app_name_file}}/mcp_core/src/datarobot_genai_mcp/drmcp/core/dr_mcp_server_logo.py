@@ -12,7 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-
+import tomllib
+from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 from fastmcp import FastMCP
@@ -24,6 +26,9 @@ from rich.table import Table
 from rich.text import Text
 
 from datarobot_genai_mcp import __version__ as datarobot_genai_version
+
+# What a project made from the component holds until its owner sets a release.
+PLACEHOLDER_RELEASE = "0.0.0"
 
 
 # Green color #81FBA5 = RGB(129, 251, 165)
@@ -47,6 +52,29 @@ DR_LOGO_ASCII = _apply_green(r"""
 """)
 
 
+def app_release_version(module_paths: Sequence[tuple[str, str]] | None) -> str | None:
+    """Return the release in the project file beside the app, or None when it has none.
+
+    The project root is where ``import <prefix>`` resolves from: each (directory, prefix)
+    pair of ``additional_module_paths`` names it, as the directory with one parent
+    removed for every part of the prefix. Anything missing, unreadable or still the
+    placeholder is None, quietly: the banner then shows the server code version.
+    """
+    for directory, prefix in module_paths or ():
+        parts = prefix.split(".") if prefix else []
+        folder = Path(directory).resolve()
+        if not parts or list(folder.parts[-len(parts) :]) != parts:
+            continue
+        project_file = folder.parents[len(parts) - 1] / "pyproject.toml"
+        try:
+            release = tomllib.loads(project_file.read_text(encoding="utf-8"))["project"]["version"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if isinstance(release, str) and release and release != PLACEHOLDER_RELEASE:
+            return release
+    return None
+
+
 def log_server_custom_banner(
     server: FastMCP[Any],
     transport: str,
@@ -57,6 +85,7 @@ def log_server_custom_banner(
     tools_count: int | None = None,
     prompts_count: int | None = None,
     resources_count: int | None = None,
+    release_version: str | None = None,
 ) -> None:
     """
     Create and log a formatted banner with server information and logo.
@@ -70,13 +99,17 @@ def log_server_custom_banner(
         tools_count: Number of tools registered
         prompts_count: Number of prompts registered
         resources_count: Number of resources registered
+        release_version: The project's release; the title shows it, with the server code
+            version in the table. None shows the server code version as the title.
     """
     # Create the logo text
     # Use Text with no_wrap and markup disabled to preserve ANSI escape codes
     logo_text = Text.from_ansi(DR_LOGO_ASCII, no_wrap=True)
 
     # Create the main title
-    title_text = Text(f"DataRobot MCP Server {datarobot_genai_version}", style="dim green")
+    title_text = Text(
+        f"DataRobot MCP Server {release_version or datarobot_genai_version}", style="dim green"
+    )
     stats_text = Text(
         f"{tools_count} tools, {prompts_count} prompts, {resources_count} resources",
         style="bold green",
@@ -101,6 +134,8 @@ def log_server_custom_banner(
     info_table.add_row("🖥", "Server name:", Text(server.name + "\n", style="bold blue"))
     info_table.add_row("📦", "Transport:", display_transport)
     info_table.add_row("🌐", "MCP port:", str(port))
+    if release_version:
+        info_table.add_row("🧩", "Server code:", datarobot_genai_version)
 
     # Show connection info based on transport
     if transport in ("http", "streamable-http", "sse") and host and port:

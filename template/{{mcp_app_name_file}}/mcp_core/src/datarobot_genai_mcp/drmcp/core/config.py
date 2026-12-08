@@ -198,19 +198,6 @@ class MCPServerConfig(DataRobotAppFrameworkBaseSettings):
         default=None,
         description="Cross-Application Access token endpoint auth method",
     )
-    # The caller's IdP token (x-datarobot-external-access-token) becomes a subject token a
-    # token broker may exchange only once checked against these keys (plan 2). The
-    # expected audience is mcp_xaa_token_audience.
-    mcp_external_token_issuer: str | None = Field(
-        default=None,
-        description="Expected `iss` of x-datarobot-external-access-token; unset uses the "
-        "first of MCP_OAUTH_AUTHORIZATION_SERVERS",
-    )
-    mcp_external_token_jwks_url: str | None = Field(
-        default=None,
-        description="JWKS URL that signs x-datarobot-external-access-token; unset, the "
-        "token is never used as a subject token",
-    )
     mcp_enable_unauthenticated_well_known_route: bool = Field(
         default=False,
         description="Enable/disable unauthenticated well known route",

@@ -26,7 +26,6 @@ from pydantic import ValidationError as PydanticValidationError
 from datarobot_genai_mcp.drmcputils.exceptions import ToolError as DRToolError
 from datarobot_genai_mcp.drmcputils.exceptions import ToolErrorKind
 from datarobot_genai_mcp.drmcputils.log_redaction import redact_secrets
-from datarobot_genai_mcp.drmcputils.token_broker import TokenBrokerError
 
 
 class SecretRedactingFormatter(logging.Formatter):
@@ -117,12 +116,6 @@ def log_execution(func: F) -> F:
             message = redact_secrets(str(e))
             if message != str(e):
                 raise FastMCPToolError(message) from e
-            raise
-        except TokenBrokerError as e:
-            # A refused mint isn't a failure of the tool: it goes out unchanged, so the
-            # server turns it into needs_connection (with the consent link), not_granted
-            # or broker_unavailable (drmcpbase.upstreams.consent.TokenRefusalMiddleware).
-            logger.info("%s: the token broker refused (%s)", func.__name__, e.code)
             raise
         except DRToolError as e:
             _log_error(logger, func.__name__, e, args=args, kwargs=kwargs)

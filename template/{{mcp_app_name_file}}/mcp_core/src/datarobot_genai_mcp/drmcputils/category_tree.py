@@ -28,7 +28,7 @@ gallery's ``?category=`` filter accepts, so a selection round-trips against
 ``appliesTo`` names the server types a category is meaningful for: the static
 taxonomy applies to ``["global", "user"]``; the marker-resolved buckets
 (``dr_user_tools``, ``dr_dynamic_tools``) apply to ``["user"]`` only, since
-global-mcp serves built-in tools exclusively.
+DataRobot's hosted MCP server serves built-in tools exclusively.
 
 Counts come from the server's real catalog (see ``resolve_catalog``: the caller's
 session headers must not narrow it), classified by ``build_tool_gallery_items`` —

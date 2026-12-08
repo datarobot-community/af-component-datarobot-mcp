@@ -348,7 +348,7 @@ class TestDefaultMetadataAdapter:
             pytest.param("method", "missing required 'method'", id="missing_method"),
             pytest.param(
                 "input_schema",
-                "missing required 'inputSchema'",
+                "missing required 'input_schema'",
                 id="missing_input_schema",
             ),
         ],

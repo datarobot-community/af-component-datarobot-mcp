@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import asyncio
+from pathlib import Path
 from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
 from unittest.mock import Mock
@@ -100,6 +101,25 @@ class TestDataRobotMCPServer:
         server = DataRobotMCPServer(mock_mcp)
         assert server._mcp == mock_mcp
         assert server._mcp_transport == "streamable-http"
+
+    def test_release_version_comes_from_the_project_beside_the_module_folders(
+        self, mock_mcp: MagicMock, tmp_path: Path
+    ) -> None:
+        (tmp_path / "app" / "tools").mkdir(parents=True)
+        (tmp_path / "pyproject.toml").write_text(
+            '[project]\nversion = "11.14.0"\n', encoding="utf-8"
+        )
+
+        server = DataRobotMCPServer(
+            mock_mcp,
+            transport="stdio",
+            additional_module_paths=[(str(tmp_path / "app" / "tools"), "app.tools")],
+        )
+
+        assert server.release_version == "11.14.0"
+
+    def test_no_module_folders_means_no_release_version(self, mock_mcp: MagicMock) -> None:
+        assert DataRobotMCPServer(mock_mcp, transport="stdio").release_version is None
 
     def test_initialization_stdio_transport(self, mock_mcp: MagicMock) -> None:
         """Test server initialization with stdio transport."""

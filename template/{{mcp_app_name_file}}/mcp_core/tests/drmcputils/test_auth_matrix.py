@@ -101,7 +101,7 @@ def _sent_authorization(api: responses.RequestsMock) -> str:
 @pytest.mark.parametrize(
     ("headers", "sent"),
     [
-        # global-mcp today: the monolith's GenAI key
+        # DataRobot's hosted MCP server today: DataRobot's GenAI key
         pytest.param(
             {"x-datarobot-authorization": f"Bearer {KEY}"}, f"Bearer {KEY}", id="dr-authz-key"
         ),
