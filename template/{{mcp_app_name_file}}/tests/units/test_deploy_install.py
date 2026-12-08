@@ -14,6 +14,7 @@
 """A deployment's install step and start script, run for real against stand-ins."""
 
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -59,6 +60,35 @@ def test_platform_install_step_needs_only_the_project_and_lock_files(
     )
 
     assert result.returncode == 0, result.stderr
+
+
+def test_dockerfile_installs_system_packages_before_the_fips_step() -> None:
+    """`apk` cannot read its package index once the FIPS step has removed OpenSSL's
+    legacy provider, so an `apk` command after that step fails the image build."""
+    dockerfile = APP_DIR / "Dockerfile"
+    if not dockerfile.is_file():
+        pytest.skip("this project has no Dockerfile")
+    lines = dockerfile.read_text().splitlines()
+    fips_steps = [
+        number
+        for number, line in enumerate(lines)
+        if line.startswith("RUN") and "fix-openssl-cnf.sh" in line
+    ]
+    if not fips_steps:
+        pytest.skip("this Dockerfile has no FIPS config step")
+
+    apk_after = [
+        f"line {number + 1}: {line.strip()}"
+        for number, line in enumerate(lines)
+        if number > fips_steps[0]
+        and not line.lstrip().startswith("#")
+        and re.search(r"\bapk\s+(add|del|update|upgrade|fix)\b", line)
+    ]
+
+    assert not apk_after, (
+        "Move these above the fix-openssl-cnf.sh step in the Dockerfile: "
+        + "; ".join(apk_after)
+    )
 
 
 class TestStartScriptPicksTheVenv:

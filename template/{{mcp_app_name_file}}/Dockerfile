@@ -38,13 +38,6 @@ USER 0
 RUN addgroup -g "$GID" "$UNAME" && \
     adduser -D -u "$UID" -G "$UNAME" -s /bin/sh "$UNAME"
 
-# FIPS 140-3: drop OpenSSL's legacy provider from the image's config. With it
-# active, MD5 and MD4 are served for security use. default_properties = fips=yes stays,
-# so plain fetches resolve to the FIPS provider. The Python 3 MCP execution environment
-# runs the same steps.
-COPY fips/fix-openssl-cnf.sh /tmp/fix-openssl-cnf.sh
-RUN sh /tmp/fix-openssl-cnf.sh /etc/ssl/openssl.cnf && rm /tmp/fix-openssl-cnf.sh
-
 # The MCP server code is source under mcp_core/src; it is never installed, only imported.
 WORKDIR /opt/code
 ENV HOME=/opt/code \
@@ -76,6 +69,15 @@ RUN apk add --no-cache rust openssl-dev && \
     apk del --no-cache rust openssl-dev && \
     rm -rf /tmp/cargo && \
     chown -R "${UID}:${GID}" /opt/venv
+
+# FIPS 140-3: drop OpenSSL's legacy provider from the image's config. With it
+# active, MD5 and MD4 are served for security use. default_properties = fips=yes stays,
+# so plain fetches resolve to the FIPS provider. The Python 3 MCP execution environment
+# runs the same steps.
+# Every `apk` command goes above this step: apk reads its package index through that
+# provider, and fails with "cryptographic library error" once it is gone.
+COPY fips/fix-openssl-cnf.sh /tmp/fix-openssl-cnf.sh
+RUN sh /tmp/fix-openssl-cnf.sh /etc/ssl/openssl.cnf && rm /tmp/fix-openssl-cnf.sh
 
 # cryptography loads OpenSSL's legacy provider on import unless this is set.
 # UV_NO_BINARY_PACKAGE: a later `uv sync` (a deploy syncing its own lock at start) keeps
