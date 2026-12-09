@@ -62,6 +62,11 @@ class TestExcludedTools:
         # source of truth for exclusions), even though files_api is enabled.
         assert "file_upload" in GLOBAL_MCP_EXCLUDED_TOOLS
 
+    def test_contains_read_openapi_spec(self) -> None:
+        # Its own metadata switches it off (enabled=False): a server does not list it, so the
+        # catalog must not advertise it.
+        assert "read_openapi_spec" in GLOBAL_MCP_EXCLUDED_TOOLS
+
     def test_excluded_tools_never_advertised_by_ard(self) -> None:
         # Excluded names must not leak into the ARD catalog.
         from datarobot_genai_mcp.drmcputils.ard_catalog import get_global_mcp_prebuilt_tools

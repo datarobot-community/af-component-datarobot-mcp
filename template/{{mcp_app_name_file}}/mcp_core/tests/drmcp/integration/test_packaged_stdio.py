@@ -130,13 +130,27 @@ def test_serves_the_packaged_tools_with_an_api_key(datarobot: str, tmp_path: Pat
     env = _environment(datarobot, DATAROBOT_API_TOKEN=KEY)
 
     # WHEN an MCP client starts the server and calls a tool
-    names, listing = asyncio.run(_session(env, tmp_path))
+    names, listing = asyncio.run(_session(env, tmp_path, "--dynamic-tools", "--dynamic-prompts"))
 
     # THEN it lists every DataRobot tool, calls DataRobot with the key as Token,
     # and the missing dynamic endpoints did not stop it starting
     assert names == _all_packaged()
     assert "Churn" in listing
     assert ("/api/v2/useCases/", f"Bearer {KEY}") in _MockDataRobot.seen
+
+
+def test_tool_deployments_and_prompts_are_opt_in(datarobot: str, tmp_path: Path) -> None:
+    env = _environment(datarobot, DATAROBOT_API_TOKEN=KEY)
+
+    # WHEN the server starts with no flags, and then with both switched on
+    asyncio.run(_session(env, tmp_path))
+    asked_by_default = {path for path, _ in _MockDataRobot.seen}
+    asyncio.run(_session(env, tmp_path, "--dynamic-tools", "--dynamic-prompts"))
+    asked_when_on = {path for path, _ in _MockDataRobot.seen} - asked_by_default
+
+    # THEN only the flags make it ask DataRobot for deployments and prompts
+    assert asked_by_default == {"/api/v2/version/", "/api/v2/useCases/"}
+    assert {"/api/v2/deployments/", "/api/v2/genai/promptTemplates/"} <= asked_when_on
 
 
 def test_search_mode(datarobot: str, tmp_path: Path) -> None:

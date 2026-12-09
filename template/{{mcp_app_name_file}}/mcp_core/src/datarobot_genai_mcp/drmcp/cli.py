@@ -15,10 +15,12 @@
 r"""``datarobot-mcp``: DataRobot's packaged MCP tools over stdio, for one user.
 
 An MCP client (Claude Code, Claude Desktop, Cursor, VS Code) starts it once per session
-and talks to it over stdin and stdout, for example::
+and talks to it over stdin and stdout. ``docs/packaged-server.md`` has the command and
+each client's configuration.
 
-    claude mcp add datarobot -e DATAROBOT_API_TOKEN=<key> \
-        -- uvx --from "datarobot-genai-mcp[drmcp-builtin]" datarobot-mcp
+It serves DataRobot's own tools. The user's tool deployments and Prompt Management
+prompts are opt-in (``--dynamic-tools``, ``--dynamic-prompts``), as they are in a
+server built from the template.
 
 Settings come from the flags, then the environment, then ``--env-file``, then the
 defaults. They are applied before any server code is imported, because the server
@@ -80,14 +82,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="tools lists every tool (default); search lists one tool_search and one call_tool",
     )
     parser.add_argument(
-        "--no-dynamic-tools",
-        action="store_true",
-        help="don't serve your DataRobot tool deployments as tools",
+        "--dynamic-tools",
+        action=argparse.BooleanOptionalAction,
+        help="also serve your DataRobot tool deployments as tools (default: off)",
     )
     parser.add_argument(
-        "--no-dynamic-prompts",
-        action="store_true",
-        help="don't serve your DataRobot Prompt Management prompts",
+        "--dynamic-prompts",
+        action=argparse.BooleanOptionalAction,
+        help="also serve your DataRobot Prompt Management prompts (default: off)",
     )
     parser.add_argument(
         "--env-file",
@@ -114,14 +116,14 @@ def apply_settings(
         environ["DATAROBOT_MCP_TOOLS"] = args.tools
     if args.mode is not None:
         environ["DATAROBOT_MCP_MODE"] = args.mode
-    for switched_off, name in (
-        (args.no_dynamic_tools, "MCP_SERVER_REGISTER_DYNAMIC_TOOLS_ON_STARTUP"),
-        (args.no_dynamic_prompts, "MCP_SERVER_REGISTER_DYNAMIC_PROMPTS_ON_STARTUP"),
+    # Opt-in: with neither spelling of a flag the environment decides, and the
+    # server's own default is off.
+    for switched_on, name in (
+        (args.dynamic_tools, "MCP_SERVER_REGISTER_DYNAMIC_TOOLS_ON_STARTUP"),
+        (args.dynamic_prompts, "MCP_SERVER_REGISTER_DYNAMIC_PROMPTS_ON_STARTUP"),
     ):
-        if switched_off:
-            environ[name] = "false"
-        else:
-            environ.setdefault(name, "true")
+        if switched_on is not None:
+            environ[name] = "true" if switched_on else "false"
 
 
 def check_settings(environ: Mapping[str, str]) -> None:

@@ -1,8 +1,8 @@
 # Dynamic tools
 
 A dynamic tool is a DataRobot deployment served as an MCP tool. The
-[packaged server](packaged-server.md) (`datarobot-mcp`) registers the deployments tagged `tool`
-that the user can access when it starts. When a client calls the tool, the server sends the
+[packaged server](packaged-server.md) (`datarobot-mcp`), started with `--dynamic-tools`, registers
+the deployments tagged `tool` that the user can access when it starts. When a client calls the tool, the server sends the
 request to the deployment and returns its response.
 
 ## Register a deployment as a tool
@@ -11,9 +11,9 @@ Most deployment types need no configuration beyond a tag. To register one, follo
 
 1. Deploy the model or service to DataRobot.
 2. Tag the deployment with `tool` as both the tag name and the tag value.
-3. Start `datarobot-mcp`, or restart it if it is running.
+3. Start `datarobot-mcp` with `--dynamic-tools`, or restart it if it is running.
 
-To serve no deployments, start `datarobot-mcp` with `--no-dynamic-tools`.
+Without `--dynamic-tools`, `datarobot-mcp` serves no deployments.
 
 A server built with `create_mcp_server()` registers deployments at startup when
 `MCP_SERVER_REGISTER_DYNAMIC_TOOLS_ON_STARTUP=true`, using the server's own credential. Building

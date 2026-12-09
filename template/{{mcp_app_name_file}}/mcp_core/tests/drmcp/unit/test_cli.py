@@ -50,12 +50,19 @@ class TestApplySettings:
 
         cli.apply_settings(_args(), env)
 
+        # Tool deployments and prompts are opt-in: nothing switches them on.
         assert env == {
             "AUTH_RESOLUTION_STRATEGY": "config",
             "MCP_SERVER_NAME": "datarobot-mcp",
-            "MCP_SERVER_REGISTER_DYNAMIC_TOOLS_ON_STARTUP": "true",
-            "MCP_SERVER_REGISTER_DYNAMIC_PROMPTS_ON_STARTUP": "true",
         }
+
+    def test_dynamic_flags_switch_them_on(self) -> None:
+        env: dict[str, str] = {}
+
+        cli.apply_settings(_args("--dynamic-tools", "--dynamic-prompts"), env)
+
+        assert env["MCP_SERVER_REGISTER_DYNAMIC_TOOLS_ON_STARTUP"] == "true"
+        assert env["MCP_SERVER_REGISTER_DYNAMIC_PROMPTS_ON_STARTUP"] == "true"
 
     def test_flags_beat_the_environment_which_beats_the_env_file(self) -> None:
         # GIVEN a setting in all three places, and one only in the file
@@ -89,12 +96,12 @@ class TestApplySettings:
         assert env["MCP_SERVER_REGISTER_DYNAMIC_TOOLS_ON_STARTUP"] == "false"
         assert env["MCP_SERVER_REGISTER_DYNAMIC_PROMPTS_ON_STARTUP"] == "false"
 
-    def test_the_environment_can_switch_dynamic_tools_off(self) -> None:
-        env = {"MCP_SERVER_REGISTER_DYNAMIC_TOOLS_ON_STARTUP": "false"}
+    def test_the_environment_can_switch_dynamic_tools_on(self) -> None:
+        env = {"MCP_SERVER_REGISTER_DYNAMIC_TOOLS_ON_STARTUP": "true"}
 
         cli.apply_settings(_args(), env)
 
-        assert env["MCP_SERVER_REGISTER_DYNAMIC_TOOLS_ON_STARTUP"] == "false"
+        assert env["MCP_SERVER_REGISTER_DYNAMIC_TOOLS_ON_STARTUP"] == "true"
 
 
 class TestCheckSettings:

@@ -60,7 +60,9 @@ GLOBAL_MCP_PACKAGE_CATEGORIES: dict[str, frozenset[MCPToolCategory]] = {
 # exclusions (there is no per-tool metadata flag anymore).
 #   - file_upload: needs local disk access, so the hosted server must never expose it. Listed
 #     now even though its package (files_api) isn't enabled yet, so it stays blocked if/when it is.
-GLOBAL_MCP_EXCLUDED_TOOLS: frozenset[str] = frozenset({"file_upload"})
+#   - read_openapi_spec: its own metadata switches it off (``enabled=False``), so the hosted
+#     server does not serve it and must not advertise it. Remove it here when it is switched on.
+GLOBAL_MCP_EXCLUDED_TOOLS: frozenset[str] = frozenset({"file_upload", "read_openapi_spec"})
 
 
 def global_mcp_enabled_packages() -> frozenset[str]:

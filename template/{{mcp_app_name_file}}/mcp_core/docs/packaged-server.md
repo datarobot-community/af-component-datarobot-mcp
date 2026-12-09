@@ -11,8 +11,9 @@ every DataRobot tool family:
 - DataRobot documentation search
 
 It carries no connector tools, such as Jira, Confluence, Google Drive, Microsoft Graph, Tavily,
-or Perplexity. It also serves the DataRobot tool deployments and Prompt Management prompts the
-user can access, registered when it starts.
+or Perplexity. It can also serve the DataRobot tool deployments and Prompt Management prompts
+the user can access. Both are off until you turn them on; see
+[Configure the server](#configure-the-server).
 
 Use it in one of two ways:
 
@@ -24,17 +25,22 @@ Use it in one of two ways:
 
 ## Run the packaged server
 
-The packaged server runs from `uvx` without a separate install step. The package isn't on PyPI: `uvx` installs it straight from the public [MCP template](https://github.com/datarobot-community/datarobot-mcp-template), where the code lives as source. This needs `git` on the machine. Replace `<version>` with a release tag of the template, for example `11.15.0`. Set a DataRobot credential
+The packaged server runs from `uvx` without a separate install step. The package isn't on PyPI: `uvx` installs it straight from the public [MCP template](https://github.com/datarobot-community/datarobot-mcp-template), where the code lives as source. This needs `git` on the machine. Set a DataRobot credential
 and the endpoint, then start it:
 
 ```bash
 export DATAROBOT_API_TOKEN=<apiKey>
 export DATAROBOT_ENDPOINT=https://app.datarobot.com/api/v2
-uvx --from "datarobot-genai-mcp[drmcp-builtin] @ git+https://github.com/datarobot-community/datarobot-mcp-template@<version>#subdirectory=dr_mcp/mcp_core" datarobot-mcp
+uvx --from "datarobot-genai-mcp[drmcp-builtin] @ git+https://github.com/datarobot-community/datarobot-mcp-template#subdirectory=dr_mcp/mcp_core" datarobot-mcp
 ```
 
 Replace `<apiKey>` with a DataRobot API key. An MCP client normally runs this command itself; see
 [Connect an MCP client](#connect-an-mcp-client).
+
+This command runs the template's latest release: each time it starts, `uvx` takes the newest
+commit of the template's `main` branch, which holds one commit per release. To stay on one
+release, add its tag after the repository name, for example
+`datarobot-mcp-template@11.15.0#subdirectory=dr_mcp/mcp_core`.
 
 Before it serves anything, the command checks the credential against DataRobot and stops with a
 message that names the problem: no credential set, an unreachable endpoint, or a credential that
@@ -100,8 +106,8 @@ Flags take precedence over environment variables, which take precedence over a f
 |---|---|---|
 | `--tools TOKENS` | `DATAROBOT_MCP_TOOLS` | Serve only these tools: tool names, `dr_*` categories, and buckets, comma-separated. Default: every DataRobot tool. |
 | `--mode {tools,search}` | `DATAROBOT_MCP_MODE` | `tools` lists every tool. `search` lists one `tool_search` tool and one `call_tool` tool, so the client finds tools when it needs them. |
-| `--no-dynamic-tools` | `MCP_SERVER_REGISTER_DYNAMIC_TOOLS_ON_STARTUP=false` | Don't serve DataRobot tool deployments. |
-| `--no-dynamic-prompts` | `MCP_SERVER_REGISTER_DYNAMIC_PROMPTS_ON_STARTUP=false` | Don't serve Prompt Management prompts. |
+| `--dynamic-tools` | `MCP_SERVER_REGISTER_DYNAMIC_TOOLS_ON_STARTUP=true` | Also serve the DataRobot tool deployments the user can access. Default: off. |
+| `--dynamic-prompts` | `MCP_SERVER_REGISTER_DYNAMIC_PROMPTS_ON_STARTUP=true` | Also serve the Prompt Management prompts the user can access. Default: off. |
 | `--env-file PATH` | | Read settings from a file of `NAME=value` lines. |
 | | `DATAROBOT_ENDPOINT` | The DataRobot API. Default: `https://app.datarobot.com/api/v2`. |
 
@@ -110,8 +116,11 @@ The categories of DataRobot tools are `dr_predictive` (with `dr_catalog`, `dr_mo
 (with `dr_vdb`), `dr_use_cases`, and `dr_documentation`. The `dr_dynamic_tools` bucket names the
 tool deployments.
 
-A tools list applies to everything the server lists. To keep the tool deployments while
-narrowing the DataRobot tools, add `dr_dynamic_tools` to the list.
+A tools list applies to everything the server lists, the tool deployments of `--dynamic-tools`
+included. To keep them while narrowing the DataRobot tools, add `dr_dynamic_tools` to the list.
+
+`--no-dynamic-tools` and `--no-dynamic-prompts` turn the two off again when the environment or
+the `--env-file` turns them on.
 
 `--tools` and `DATAROBOT_MCP_TOOLS` reject connector tools and categories, and `--mode` accepts
 only `tools` and `search`.
@@ -130,7 +139,7 @@ Add the server with the `claude mcp add` command:
 claude mcp add datarobot \
   --env DATAROBOT_API_TOKEN=<apiKey> \
   --env DATAROBOT_ENDPOINT=https://app.datarobot.com/api/v2 \
-  -- uvx --from "datarobot-genai-mcp[drmcp-builtin] @ git+https://github.com/datarobot-community/datarobot-mcp-template@<version>#subdirectory=dr_mcp/mcp_core" datarobot-mcp
+  -- uvx --from "datarobot-genai-mcp[drmcp-builtin] @ git+https://github.com/datarobot-community/datarobot-mcp-template#subdirectory=dr_mcp/mcp_core" datarobot-mcp
 ```
 
 To serve fewer tools, append flags after `datarobot-mcp`, for example `--tools dr_predictive`.
@@ -144,7 +153,7 @@ Add the server to `claude_desktop_config.json`:
   "mcpServers": {
     "datarobot": {
       "command": "uvx",
-      "args": ["--from", "datarobot-genai-mcp[drmcp-builtin] @ git+https://github.com/datarobot-community/datarobot-mcp-template@<version>#subdirectory=dr_mcp/mcp_core", "datarobot-mcp"],
+      "args": ["--from", "datarobot-genai-mcp[drmcp-builtin] @ git+https://github.com/datarobot-community/datarobot-mcp-template#subdirectory=dr_mcp/mcp_core", "datarobot-mcp"],
       "env": {
         "DATAROBOT_API_TOKEN": "<apiKey>",
         "DATAROBOT_ENDPOINT": "https://app.datarobot.com/api/v2"
@@ -164,7 +173,7 @@ project:
   "mcpServers": {
     "datarobot": {
       "command": "uvx",
-      "args": ["--from", "datarobot-genai-mcp[drmcp-builtin] @ git+https://github.com/datarobot-community/datarobot-mcp-template@<version>#subdirectory=dr_mcp/mcp_core", "datarobot-mcp", "--mode", "search"],
+      "args": ["--from", "datarobot-genai-mcp[drmcp-builtin] @ git+https://github.com/datarobot-community/datarobot-mcp-template#subdirectory=dr_mcp/mcp_core", "datarobot-mcp", "--mode", "search"],
       "env": {
         "DATAROBOT_API_TOKEN": "<apiKey>",
         "DATAROBOT_ENDPOINT": "https://app.datarobot.com/api/v2"
@@ -193,7 +202,7 @@ storing it in the file:
     "datarobot": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["--from", "datarobot-genai-mcp[drmcp-builtin] @ git+https://github.com/datarobot-community/datarobot-mcp-template@<version>#subdirectory=dr_mcp/mcp_core", "datarobot-mcp"],
+      "args": ["--from", "datarobot-genai-mcp[drmcp-builtin] @ git+https://github.com/datarobot-community/datarobot-mcp-template#subdirectory=dr_mcp/mcp_core", "datarobot-mcp"],
       "env": {
         "DATAROBOT_API_TOKEN": "${input:datarobot-api-key}",
         "DATAROBOT_ENDPOINT": "https://app.datarobot.com/api/v2"
