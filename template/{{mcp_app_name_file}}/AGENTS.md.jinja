@@ -42,7 +42,7 @@ dr task run {{ mcp_app_name_file }}:lint        # format, lint and type-check ap
 dr task run {{ mcp_app_name_file }}:test        # run the unit tests
 ```
 
-`dr task run {{ mcp_app_name_file }}:test-core` and `dr task run {{ mcp_app_name_file }}:lint-core` check `mcp_core/`. Run them after a template update, or after an edit there that the user asked for.
+`dr task run {{ mcp_app_name_file }}:lint-core` checks `mcp_core/`. Run it after a template update, or after an edit there that the user asked for. The template's own tests of `mcp_core/` are not copied into projects made from it: cover an edit there with a test under `app/tests/`.
 
 ## Add a tool
 
@@ -198,7 +198,7 @@ async def test_invoice_total() -> None:
 
 ## Template updates
 
-`dr component update .datarobot/answers/drmcp-{{ mcp_app_name_file }}.yml` brings in a newer template. It merges the template's changes with the project's, and can only conflict in a file both changed. After an update, run `dr task run {{ mcp_app_name_file }}:test` and `dr task run {{ mcp_app_name_file }}:test-core`. A project made from template 11.14 or older needs the changes in `docs/datarobot-mcp/upgrading.md`.
+`dr component update .datarobot/answers/drmcp-{{ mcp_app_name_file }}.yml` brings in a newer template. It merges the template's changes with the project's, and can only conflict in a file both changed. After an update, run `dr task run {{ mcp_app_name_file }}:test` and `dr task run {{ mcp_app_name_file }}:lint-core`. A project made from template 11.14 or older needs the changes in `docs/datarobot-mcp/upgrading.md`.
 
 ## Read more
 

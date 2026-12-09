@@ -525,12 +525,13 @@ Most changes don't need an edit of this code. Add tools, prompts, resources, HTT
 
 ### Change it
 
-When no extension point covers what you need, edit the files under `{{mcp_app_name_file}}/mcp_core/src`. A local run uses your change at once, and a Docker build or a DataRobot deployment carries the folder as it is. The folder has its own tests and lint settings:
+When no extension point covers what you need, edit the files under `{{mcp_app_name_file}}/mcp_core/src`. A local run uses your change at once, and a Docker build or a DataRobot deployment carries the folder as it is. The folder has its own lint settings:
 
 ```bash
-task {{mcp_app_name_file}}:test-core
 task {{mcp_app_name_file}}:lint-core
 ```
+
+The template's own tests of this code are not copied into projects made from it, so cover a change there with a test of your own.
 
 If you change this code, you maintain your changes. A later template update merges with them, and conflicts only where you and the template changed the same lines. [Extending the server](docs/datarobot-mcp/extending_the_server.md#when-you-need-to-change-the-servers-code) lists what keeps those cases rare.
 

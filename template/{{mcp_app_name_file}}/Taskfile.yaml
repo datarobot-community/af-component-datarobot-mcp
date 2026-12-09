@@ -250,16 +250,6 @@ tasks:
         yours under app/tests/unit/."{{end}}
     silent: true
 
-  test-core:
-    desc: "🧪 Run the MCP server code's own tests (mcp_core) and its coverage floor, in this app's environment"
-    dir: mcp_core
-    cmds:
-      - "{{.UV_CMD}} sync --project .. --all-extras"
-      - >-
-        {{.UV_CMD}} run --project .. pytest {{if .CLI_ARGS}}{{.CLI_ARGS}}{{else}}tests --ignore=tests/drmcp/acceptance -m
-        'not integration or integration' --cov=datarobot_genai_mcp --cov-report=term-missing:skip-covered{{end}}
-    silent: true
-
   lint-core:
     desc: "🧹 Check the MCP server code (mcp_core) with its own lint settings"
     dir: mcp_core

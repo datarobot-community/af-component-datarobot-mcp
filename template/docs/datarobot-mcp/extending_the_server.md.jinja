@@ -151,11 +151,11 @@ A common use is a keep-alive timeout longer than the idle timeout of a load bala
 
 ## When you need to change the server's code
 
-If no extension point covers what you need, edit the files under `{{ mcp_app_name }}/mcp_core/src`. That folder has its own tests and linters: `task {{ mcp_app_name }}:test-core` and `task {{ mcp_app_name }}:lint-core`.
+If no extension point covers what you need, edit the files under `{{ mcp_app_name }}/mcp_core/src`. Check the folder with `task {{ mcp_app_name }}:lint-core`. The template's own tests of this code are not copied into projects made from it, so your own tests are what check your change.
 
 You then maintain that change. An update merges the template's new version with yours, and it can only conflict in a file that both sides changed. To keep those cases rare and small:
 
 - Change as few files and lines as you can, and don't reformat or move files in `mcp_core`.
 - Add a test for the behavior you changed, under `{{ mcp_app_name }}/app/tests/`. After an update, it tells you whether your change survived.
-- Run `task {{ mcp_app_name }}:test-core` after every update. A merge can apply cleanly and still break behavior.
+- Run `task {{ mcp_app_name }}:test` after every update. A merge can apply cleanly and still break behavior; your tests tell you.
 - Open an issue in the template's repository that describes what you had to change. A change that many projects need belongs in an extension point.

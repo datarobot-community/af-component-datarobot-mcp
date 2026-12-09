@@ -9,7 +9,7 @@ omit =
     */.env/*
     */.venv/*
     */site-packages/*
-    # The MCP server code has its own tests and coverage floor (task test-core).
+    # The MCP server code is measured on its own, by the template's tests of it.
     mcp_core/*
 
 [report]

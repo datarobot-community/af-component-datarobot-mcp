@@ -58,25 +58,25 @@ Behaviour that differs from `datarobot-genai`:
 | `drmcp` | The template's server: `create_mcp_server`, its settings, start-up, OAuth metadata, metrics and the `datarobot-mcp` command |
 | `drmcpbase`, `drmcputils`, `drtools` | Every DataRobot MCP server, the template's and DataRobot's hosted one: the tools, and the framework pieces both build on |
 
-The shared packages never import `drmcp`; a test (`tests/test_package_boundaries.py`) keeps it that way.
+The shared packages never import `drmcp`; the template's tests check it.
 
 ## Extend it, then change it
 
-A project adds to the server from its own `app/` folder first: tools, prompts, resources, HTTP routes and middleware all have an extension point, importable from `datarobot_genai_mcp.drmcp`. They are listed in the template's `docs/datarobot-mcp/extending_the_server.md`, and `tests/drmcp/unit/test_extension_points.py` keeps each one working. Modules below `datarobot_genai_mcp.drmcp` are internal and can be reorganized in any release.
+A project adds to the server from its own `app/` folder first: tools, prompts, resources, HTTP routes and middleware all have an extension point, importable from `datarobot_genai_mcp.drmcp`. They are listed in the template's `docs/datarobot-mcp/extending_the_server.md`, and the template's tests keep each one working. Modules below `datarobot_genai_mcp.drmcp` are internal and can be reorganized in any release.
 
 When no extension point fits, edit the files under `src/`. In the template, a local run uses the change at once, and a deployment carries it. If you change this code, you maintain your changes: a later template update merges with them, and conflicts where both changed the same lines.
 
 ## Develop
 
-This folder has no lock file or tool environment of its own. Its tests and linters run in the app's environment, one folder up, on the versions the app ships:
+This folder has no lock file or tool environment of its own. Its linters run in the app's environment, one folder up, on the versions the app ships:
 
 ```bash
 # from the app folder
 uv sync --all-extras
-task test-core     # this folder's tests
 task lint-core     # ruff and mypy with this folder's settings
 
 # or from this folder
-uv run --project .. pytest tests --ignore=tests/drmcp/acceptance
 uv build           # builds the package the way it is published
 ```
+
+The template's own tests of this code stay in the template's development repository; projects made from the template do not carry them.
