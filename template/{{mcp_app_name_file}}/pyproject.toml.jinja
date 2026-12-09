@@ -134,7 +134,7 @@ exclude = [
   "node_modules",
   "site-packages",
   "venv",
-  # ProdSec's FIPS guard, kept verbatim from datarobot-user-models (python3_mcp/fips).
+  # DataRobot's FIPS guard, kept verbatim from datarobot-user-models (python3_mcp/fips).
   "fips",
   # The MCP server code has its own lint settings (mcp_core/pyproject.toml): `task lint-core`.
   "mcp_core",
@@ -199,7 +199,7 @@ exclude = """(?x)(
     | .venv/
     | .cache
     | e2e/
-    | fips/   # ProdSec's FIPS guard, kept verbatim
+    | fips/   # DataRobot's FIPS guard, kept verbatim
     | mcp_core/   # checked with its own settings: `task lint-core`
   )"""
 check_untyped_defs = true

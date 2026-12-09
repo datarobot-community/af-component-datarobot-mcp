@@ -16,8 +16,11 @@
 
 A server that calls another server on a user's behalf never passes the caller's own
 credential on. It asks a :class:`TokenBroker` for a token minted for that one target, on
-behalf of the request's :class:`Principal`, and fails closed when the broker refuses: a
-refusal is never a reason to try another credential.
+behalf of the request's :class:`Principal`. A broker that cannot mint raises instead of
+returning another credential. What the caller does with a refusal is its own choice: the
+provider-token lookup in :mod:`drmcputils.auth` uses the token the caller sent for that
+provider in its ``x-datarobot-<provider>-access-token`` header, and passes the refusal on
+when the caller sent none.
 
 - :class:`Principal`: the user a request acts for, whatever credential the caller used.
   A server sets it per request (:func:`set_current_principal`); tools read it with
@@ -145,8 +148,9 @@ class TokenBroker(Protocol):
     """Mints a token for one target on behalf of one principal.
 
     Raises :class:`ConsentRequiredError`, :class:`NotGrantedError` or
-    :class:`BrokerUnavailableError` instead of returning a token; a caller never falls
-    back to another credential.
+    :class:`BrokerUnavailableError` instead of returning a token; a broker never returns
+    another credential in its place. The provider-token lookup in :mod:`drmcputils.auth`
+    then uses the caller's own per-provider header, if the caller sent one.
     """
 
     async def get_token(self, principal: Principal, target: TokenTarget) -> MintedToken: ...

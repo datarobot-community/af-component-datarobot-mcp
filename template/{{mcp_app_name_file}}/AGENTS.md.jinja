@@ -46,7 +46,7 @@ dr task run {{ mcp_app_name_file }}:test        # run the unit tests
 
 ## Add a tool
 
-Create `{{ mcp_app_name_file }}/app/tools/<domain>_tools.py`. Every module in that folder is imported at start, so a decorated function needs no registration.
+Create `{{ mcp_app_name_file }}/app/tools/<domain>_tools.py`. Every module in that folder is imported at start, so a decorated function needs no registration. A module that cannot be imported stops the start, with a message that names the file and the missing module or name.
 
 ```python
 from typing import Annotated

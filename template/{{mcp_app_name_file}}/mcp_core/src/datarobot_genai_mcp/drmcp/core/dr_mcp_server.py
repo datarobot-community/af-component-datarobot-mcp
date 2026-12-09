@@ -17,11 +17,15 @@ import glob
 import importlib
 import logging
 import os
+import traceback
 from collections.abc import Callable
 from collections.abc import Coroutine
+from collections.abc import Iterable
 from collections.abc import Sequence
+from http import HTTPStatus
 from typing import Any
 
+import requests
 from fastmcp import FastMCP
 from fastmcp.prompts import Prompt
 from fastmcp.resources import Resource
@@ -45,6 +49,7 @@ from datarobot_genai_mcp.drmcpbase.fastmcp_transforms.utils import MCP_ENABLE_DY
 from datarobot_genai_mcp.drmcpbase.fastmcp_transforms.utils import MCP_MODE_HEADER
 from datarobot_genai_mcp.drmcpbase.fastmcp_transforms.utils import MCP_TOOLS_HEADER
 from datarobot_genai_mcp.drmcputils.credentials import get_credentials
+from datarobot_genai_mcp.drmcputils.log_redaction import REDACTED
 from datarobot_genai_mcp.drmcputils.log_redaction import redact_secrets
 from datarobot_genai_mcp.drmcputils.routes import TrailingSlashNormalizer
 
@@ -58,6 +63,7 @@ from .drtools_registry import load_tool_families
 from .dynamic_prompts.register import register_prompts_from_datarobot_prompt_management
 from .dynamic_tools.deployment.register import register_tools_of_datarobot_deployments
 from .exceptions import MovedImportError
+from .exceptions import ProjectModuleImportError
 from .logging import MCPLogging
 from .mcp_instance import find_project_route_clashes
 from .mcp_instance import mcp
@@ -104,13 +110,26 @@ def _moved_import_fix(missing_module: str | None) -> str | None:
     return None
 
 
+def _import_failure_fix(error: ImportError) -> str:
+    """Say what to change when a project module cannot be imported."""
+    if isinstance(error, ModuleNotFoundError):
+        return (
+            f"Add the package that provides `{error.name}` to the project's dependencies "
+            "(or remove the import)"
+        )
+    return (
+        f"Check that the installed version of `{error.name}` provides that name, "
+        "or change the import"
+    )
+
+
 def _import_modules_from_dir(directory: str, package_prefix: str) -> None:
     """Import every module in a directory of the project (its tools, prompts or resources).
 
-    A module that cannot be imported is skipped with a warning, with one exception: a
-    module that imports a name an earlier template provided elsewhere can never load,
-    and skipping it would give a server that starts healthy without the project's own
-    tools. That stops the start, with the line to change.
+    A module that cannot be imported stops the start: skipping it would give a server
+    that starts healthy without the tools it defines. The error names the file, the
+    missing module or name, and what to change; a name an earlier template provided
+    elsewhere gets its new spelling.
     """
     if not os.path.exists(directory):
         logging.debug(f"Directory does not exist: {directory}")
@@ -129,7 +148,10 @@ def _import_modules_from_dir(directory: str, package_prefix: str) -> None:
                         f"server no longer provides. {fix}. Change the import in {file} "
                         "and start again."
                     ) from e
-                logging.warning(f"Failed to import module {module_name}: {e}")
+                raise ProjectModuleImportError(
+                    f"{module_name} cannot be loaded from {file}: {e}. "
+                    f"{_import_failure_fix(e)}, then start again."
+                ) from e
 
 
 # What uvicorn takes from the server's own settings, by the setting that decides it.
@@ -173,15 +195,46 @@ def get_ordered_list_of_starlette_middlewares(
     ]
 
 
-def _describe_failure(error: BaseException) -> str:
-    """Name an error for a log line without its message, which may hold a credential.
+# The longest error message a startup warning quotes; the rest is in the debug traceback.
+_MAX_LOGGED_MESSAGE = 500
 
-    The DataRobot SDK's 401 error, for one, quotes the token it was given.
+
+def _redact(text: str, known_secrets: Iterable[str]) -> str:
+    """Remove the server's own secrets, whatever their shape, then anything secret-shaped.
+
+    The DataRobot SDK's 401 error, for one, quotes the key it was given.
     """
+    for secret in known_secrets:
+        if secret:
+            text = text.replace(secret, REDACTED)
+    return redact_secrets(text)
+
+
+def _describe_failure(error: BaseException, known_secrets: Iterable[str] = ()) -> str:
+    """Name an error for a log line: its class, any HTTP status, and its redacted message."""
     status = getattr(error, "status_code", None)
+    label = type(error).__name__
     if isinstance(status, int):
-        return f"{type(error).__name__}, HTTP {status}"
-    return type(error).__name__
+        label = f"{label}, HTTP {status}"
+    message = _redact(str(error), known_secrets)
+    if len(message) > _MAX_LOGGED_MESSAGE:
+        message = f"{message[:_MAX_LOGGED_MESSAGE]}..."
+    return f"{label}: {message}" if message else label
+
+
+def _startup_failure_hint(error: BaseException) -> str:
+    """Say in plain words what a failed startup step most likely needs."""
+    if getattr(error, "status_code", None) in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN):
+        return (
+            "DataRobot refused this server's API key: it may be expired or invalid, or its "
+            "owner deactivated or without access. Update DATAROBOT_API_TOKEN and start again."
+        )
+    if isinstance(error, (ConnectionError, requests.exceptions.ConnectionError)):
+        return (
+            "Could not reach DataRobot. Check DATAROBOT_ENDPOINT, the network connection "
+            "and any VPN, then start again."
+        )
+    return "Set APP_LOG_LEVEL=DEBUG to log the traceback."
 
 
 def _filter_header_defaults(config: MCPServerConfig) -> dict[str, str]:
@@ -578,10 +631,8 @@ class DataRobotMCPServer:
         except LRSEnvVarIsNotSetError as error:
             self._logger.warning(f"MCP item metadata is not sync. {str(error)}")
         except Exception as error:
-            self._logger.warning(
-                "MCP lineage sync failed (%s); the server starts without it. "
-                "Set MCP_LINEAGE_ENABLED=false to turn it off.",
-                _describe_failure(error),
+            self._log_startup_failure(
+                "MCP lineage sync", error, "Set MCP_LINEAGE_ENABLED=false to turn it off."
             )
 
     def _run_startup_step(self, name: str, step: Callable[[], Coroutine[Any, Any, Any]]) -> None:
@@ -589,9 +640,31 @@ class DataRobotMCPServer:
         try:
             asyncio.run(step())
         except Exception as error:
-            self._logger.warning(
-                "%s failed (%s); the server starts without it.", name, _describe_failure(error)
-            )
+            self._log_startup_failure(name, error)
+
+    def _log_startup_failure(self, name: str, error: BaseException, extra: str = "") -> None:
+        """Warn once, with the redacted message and a hint; the traceback goes to debug.
+
+        Every text is redacted here rather than left to the log formatter, so the server's
+        key stays out of any handler, including one the project installs itself.
+        """
+        secrets = self._known_secrets()
+        self._logger.warning(
+            "%s failed (%s); the server starts without it. %s",
+            name,
+            _describe_failure(error, secrets),
+            " ".join(filter(None, (_startup_failure_hint(error), extra))),
+        )
+        self._logger.debug(
+            "%s failure traceback:\n%s",
+            name,
+            _redact("".join(traceback.format_exception(error)), secrets),
+        )
+
+    def _known_secrets(self) -> list[str]:
+        """Return the secrets this server holds, to remove from error text before logging."""
+        token = self._credentials.datarobot.datarobot_api_token
+        return [token] if isinstance(token, str) and token else []
 
     async def get_tools(self) -> dict[str, Tool]:
         return {t.name: t for t in await self._mcp.list_tools()}

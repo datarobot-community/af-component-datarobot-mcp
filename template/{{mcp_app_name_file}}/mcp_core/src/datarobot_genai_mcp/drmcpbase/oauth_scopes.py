@@ -364,6 +364,12 @@ def declared_scopes_of_component(component: Any) -> frozenset[str]:
     ``source=code`` are never attached at all — see :func:`apply_tag_scopes` —
     but the tag test keeps a stale check harmless between re-wires.)
 
+    Tag rules are also read straight off the component's tags, not only off the
+    checks :func:`apply_tag_scopes` attached: FastMCP wraps a tool mounted from
+    another server (the packaged tools) afresh on every listing and does not copy
+    its ``auth``, but it does copy its tags. Without this, a mounted tool would
+    declare nothing and the middleware would admit any token to it.
+
     One reader for everything that answers "what does this component require":
     the scope-validation middleware (via :func:`declared_scopes_for_one_tool`)
     and the static-catalog REST route's ``required_scopes`` field, so what is
@@ -378,6 +384,9 @@ def declared_scopes_of_component(component: Any) -> frozenset[str]:
         elif not settings.code_active:
             continue
         required.update(_declared_scopes_of(check))
+    if settings.tags_active:
+        for tag in getattr(component, "tags", None) or ():
+            required.update(settings.tag_scopes.get(normalize_tag(tag), ()))
     return frozenset(required)
 
 

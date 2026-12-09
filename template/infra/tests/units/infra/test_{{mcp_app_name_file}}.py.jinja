@@ -760,16 +760,45 @@ def test_missing_own_name_holding_a_platform_name_uses_the_platform_one(monkeypa
 
 
 @pytest.mark.parametrize("suffix", ROUTE_SUFFIXES)
-def test_missing_own_name_builds_from_dockerfile(monkeypatch, suffix):
-    """Only an exact name counts; with none, the outcome of a missing platform name."""
+def test_missing_own_name_stops_the_deploy(monkeypatch, suffix):
+    """Only an exact name counts; a name that is not DataRobot's own and is not found
+    (a typo) stops the deploy instead of building an environment nobody asked for."""
     _list_returns(monkeypatch, ("a" * 24, "Team MCP EE (old)"))
 
-    _provision(monkeypatch, "Team MCP EE", suffix)
+    with pytest.raises(mcp_ee.ExecutionEnvironmentNotFoundError) as raised:
+        _provision(monkeypatch, "Team MCP EE", suffix)
+
+    assert str(raised.value) == (
+        "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT='Team MCP EE': no execution "
+        "environment of that name exists on this DataRobot installation. Fix the name "
+        "(it must match the environment's name exactly), set the environment's "
+        "24-character id instead, or leave DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT "
+        "empty to build the environment from the app's Dockerfile."
+    )
+    _warn_mock().assert_not_called()
+    _environment_mock().assert_not_called()
+    _environment_mock().get.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "value", ["Python 3 MCP", "[DataRobot] Python 3 MCP", "Team Python 3 MCP (patched)"]
+)
+def test_missing_platform_environment_builds_from_dockerfile(monkeypatch, value):
+    """A DataRobot environment this installation lacks still builds from the app's
+    Dockerfile, whether named exactly, without the prefix or inside another value."""
+    _list_returns(monkeypatch)
+    with patch.object(
+        RuntimeEnvironment,
+        "id",
+        new_callable=PropertyMock,
+        side_effect=_not_installed(),
+    ):
+        _provision(monkeypatch, value)
 
     _warn_mock().assert_called_once_with(
-        "DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT='Team MCP EE': no execution "
-        "environment of that name exists on this DataRobot installation. Building the "
-        "execution environment from the app's Dockerfile instead."
+        "No execution environment for Python 3 MCP exists on this DataRobot "
+        "installation. Building the execution environment from the app's Dockerfile "
+        "instead."
     )
     _environment_mock().get.assert_not_called()
     _environment_mock().assert_called_once()

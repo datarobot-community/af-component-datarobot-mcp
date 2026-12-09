@@ -21,5 +21,9 @@ class DynamicPromptRegistrationError(Exception):
     """Exception raised for errors in the dynamic prompt registration process."""
 
 
-class MovedImportError(ImportError):
+class ProjectModuleImportError(ImportError):
+    """A module of the project's own (a tool, prompt, resource or route file) cannot be imported."""
+
+
+class MovedImportError(ProjectModuleImportError):
     """A project module imports a name that an earlier template provided elsewhere."""

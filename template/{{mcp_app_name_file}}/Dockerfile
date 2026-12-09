@@ -23,6 +23,11 @@ ARG UNAME=appuser
 # reuse when lockfiles are unchanged.
 # Python 3.15: the same base and minor as the "[DataRobot] Python 3 MCP" execution environment.
 # BASE_IMAGE is a build arg so a local build can use another mirror of the same image.
+# The tag is not pinned on purpose, as in DataRobot's execution environments: fixes to
+# the base image (OpenSSL, Python, OS packages) arrive at the next build without a
+# manual bump, and the FIPS checks below fail the build if the new base breaks them.
+# For reproducible builds, pin a digest through the build arg:
+#   --build-arg BASE_IMAGE=datarobot/mirror_chainguard_datarobot.com_python-fips:3.15-dev@sha256:<digest>
 ARG BASE_IMAGE=datarobot/mirror_chainguard_datarobot.com_python-fips:3.15-dev
 # The tag is in the build arg's default, which hadolint doesn't read.
 # hadolint ignore=DL3006
@@ -96,10 +101,11 @@ RUN openssl-fips-test >/dev/null && \
     python -c "from cryptography.hazmat.backends.openssl.backend import backend; assert backend._fips_enabled, 'cryptography is not on the FIPS provider'" && \
     python -c "from cryptography.hazmat.bindings._rust import openssl; assert not openssl._legacy_provider_loaded, 'legacy provider loaded'"
 
-# FIPS 140-3 runtime guard (ProdSec, the same files as the "[DataRobot] Python 3 MCP"
-# execution environment): imported at every Python start, it halts the process when the
-# crypto module fails, and with DATAROBOT_FIPS_ENFORCE=true also when OpenSSL is not in
-# FIPS mode. After the checks above, so they don't run under it.
+# FIPS 140-3 runtime guard (DataRobot's security requirement; the same files as the
+# "[DataRobot] Python 3 MCP" execution environment): imported at every Python start,
+# it halts the process when the crypto module fails, and with
+# DATAROBOT_FIPS_ENFORCE=true also when OpenSSL is not in FIPS mode. After the checks
+# above, so they don't run under it.
 COPY fips/fips_guard.py fips/sitecustomize.py /etc/datarobot-fips/
 ENV PYTHONPATH=/opt/code:/opt/code/mcp_core/src:/etc/datarobot-fips \
     DATAROBOT_FIPS_ENFORCE=true

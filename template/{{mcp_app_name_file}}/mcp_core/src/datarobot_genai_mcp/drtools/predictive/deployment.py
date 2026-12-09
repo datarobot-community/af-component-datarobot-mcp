@@ -123,7 +123,7 @@ async def deployment_create_deployment(
         }
 
 
-# TODO: MODEL-23163 - This tool does not support remote MCP deployments, update or remove.
+# TODO: This tool does not support remote MCP deployments, update or remove.
 # @tool_metadata(tags={"predictive", "deployment", "write", "custom", "create"})
 async def deploy_custom_model(
     *,

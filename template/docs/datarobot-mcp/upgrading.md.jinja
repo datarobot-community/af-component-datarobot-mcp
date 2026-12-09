@@ -27,7 +27,7 @@ uv lock                         # adds your packages to the lock
 ## After the update
 
 1. Use Python 3.11.5 or newer, then run `task install`. Packages of your own must work with FastMCP 4 and the MCP SDK 2.
-2. Change these imports in your own files under `{{ mcp_app_name }}/app/` and in your tests. A tool, prompt or resource file that still has an old one stops the server at start, with the line to change:
+2. Change these imports in your own files under `{{ mcp_app_name }}/app/` and in your tests. A tool, prompt or resource file that still has an old one stops the server at start, with the line to change. Any other file of yours there that cannot be imported now stops the start too, naming the file and the missing module or name; it used to be skipped with a warning, and the server started without its tools. This version no longer brings some modules the old one did, such as `more_itertools`, `keyring`, `httpx_sse` and `importlib_metadata`: add the package to your own dependencies if a file of yours imports one.
 
    | Before | Now |
    |---|---|
@@ -39,13 +39,14 @@ uv lock                         # adds your packages to the lock
 
 3. Use the MCP SDK 2 names in your tests and clients: `is_error`, `structured_content`, `input_schema`, `requested_schema` (were `isError`, `structuredContent`, `inputSchema`, `requestedSchema`). `streamablehttp_client(url=..., headers=...)` is now `streamable_http_client(url, http_client=...)` and yields two streams, not three; `{{ mcp_app_name }}/test_interactive.py` shows it.
 4. If a client read a deployment tool's `deployment_id` from the tool's annotations, read it from the tool's `_meta`.
-5. If an agent relied on the `x-datarobot-authorization-context` header for Jira, Confluence, Google Drive or Microsoft Graph tools, it now sends `x-datarobot-<provider>-access-token` itself (`jira`, `confluence`, `google-drive`, `microsoft-graph`).
-6. If your `.env` sets `DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT_VERSION_ID` to an older version of the Python 3 MCP environment, clear it. With an old version the server installs most of its packages from a package index at every start.
-7. On a pinned execution environment the server now stops when it cannot install what its `uv.lock` asks for; it used to start on whatever the environment held. Keep the lock the template ships, or make sure the cluster reaches a package index.
-8. An image built from `{{ mcp_app_name }}/Dockerfile` is now Python 3.15 with FIPS 140-3 enforced: your own packages need Python 3.15 wheels or must build in the image, and `hashlib.md5()` for security use fails. The `BASE_IMAGE` build argument selects another base.
-9. If you deploy a prebuilt image (`MCP_WORKLOAD_IMAGE_URI`), set `MCP_WORKLOAD_READINESS_PATH=/` to keep its readiness probe.
-10. The version in the start banner and in `/metadata` (`drmcp_genai_version`) is now the version of the MCP server code in `{{ mcp_app_name }}/mcp_core`, not of `datarobot-genai`.
-11. `SESSION_SECRET_KEY` is no longer needed: leave it or remove it. Run the `dr` CLI setup again if you want to be offered the five new tool families.
+5. The server no longer reads the `X-DataRobot-Authorization-Context` header. The Jira, Confluence, Google Drive and Microsoft Graph tools take the user's token only from `x-datarobot-<provider>-access-token` (`jira`, `confluence`, `google-drive`, `microsoft-graph`). A client that sends only the authorization context gets no token for these tools until it sends that header, and DataRobot agents built on `datarobot-genai` send only the authorization context today. These four tool families are off by default.
+6. Deployment tools now act as the caller. When a call carries a credential of its own (a DataRobot API key or an identity provider token), the tool calls the deployment with it, in place of the key the deployment was registered with. So each caller needs their own access to the deployment: share it with the users, or the agent key, that call it. Only a call with no credential uses the registered key.
+7. If your `.env` sets `DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT_VERSION_ID` to an older version of the Python 3 MCP environment, clear it. With an old version the server installs most of its packages from a package index at every start.
+8. On a pinned execution environment the server now stops when it cannot install what its `uv.lock` asks for; it used to start on whatever the environment held. Keep the lock the template ships, or make sure the cluster reaches a package index.
+9. An image built from `{{ mcp_app_name }}/Dockerfile` is now Python 3.15 with FIPS 140-3 enforced: your own packages need Python 3.15 wheels or must build in the image, and `hashlib.md5()` for security use fails. The `BASE_IMAGE` build argument selects another base.
+10. If you deploy a prebuilt image (`MCP_WORKLOAD_IMAGE_URI`), set `MCP_WORKLOAD_READINESS_PATH=/` to keep its readiness probe.
+11. The version in the start banner and in `/metadata` (`drmcp_genai_version`) is now the version of the MCP server code in `{{ mcp_app_name }}/mcp_core`, not of `datarobot-genai`.
+12. `SESSION_SECRET_KEY` is no longer needed: leave it or remove it. Run the `dr` CLI setup again if you want to be offered the five new tool families.
 
 ## A project that stays on the old version
 
