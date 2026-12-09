@@ -298,6 +298,11 @@ def _start(bundle: Path, environment: dict[str, str]) -> subprocess.CompletedPro
 posix_only = pytest.mark.skipif(
     sys.platform == "win32", reason="start_server.sh runs in a Linux container"
 )
+# Root ignores file permissions, so a bundle cannot be made read-only for it.
+not_as_root = pytest.mark.skipif(
+    hasattr(os, "geteuid") and os.geteuid() == 0,
+    reason="root can write to a read-only folder",
+)
 
 
 @posix_only
@@ -328,6 +333,7 @@ def test_the_start_script_replaces_an_older_or_partial_unpack(tmp_path: Path):
 
 
 @posix_only
+@not_as_root
 def test_the_start_script_works_from_a_read_only_bundle(tmp_path: Path):
     bundle, environment = _fake_bundle(tmp_path)
     bundle.chmod(0o555)
