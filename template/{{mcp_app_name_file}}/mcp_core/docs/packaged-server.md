@@ -37,10 +37,44 @@ uvx --from "datarobot-genai-mcp[drmcp-builtin] @ git+https://github.com/datarobo
 Replace `<apiKey>` with a DataRobot API key. An MCP client normally runs this command itself; see
 [Connect an MCP client](#connect-an-mcp-client).
 
+### Pin a version
+
 This command runs the template's latest release: each time it starts, `uvx` takes the newest
-commit of the template's `main` branch, which holds one commit per release. To stay on one
-release, add its tag after the repository name, for example
-`datarobot-mcp-template@11.15.0#subdirectory=dr_mcp/mcp_core`.
+commit of the template's `main` branch, which holds one commit per release. An update therefore
+arrives at the next start, without notice. To stay on one release, pin it.
+
+Add the release tag after the repository name, in place of `<version>`:
+
+```bash
+uvx --from "datarobot-genai-mcp[drmcp-builtin] @ git+https://github.com/datarobot-community/datarobot-mcp-template@<version>#subdirectory=dr_mcp/mcp_core" datarobot-mcp
+```
+
+Use a release tag of the template, a plain number such as `11.15.0`, with no `v` in front. The
+[tags page](https://github.com/datarobot-community/datarobot-mcp-template/tags) lists them.
+
+In a client configuration, put the same address in the arguments. For example, in Claude Desktop:
+
+```json
+{
+  "mcpServers": {
+    "datarobot": {
+      "command": "uvx",
+      "args": ["--from", "datarobot-genai-mcp[drmcp-builtin] @ git+https://github.com/datarobot-community/datarobot-mcp-template@<version>#subdirectory=dr_mcp/mcp_core", "datarobot-mcp"],
+      "env": {
+        "DATAROBOT_API_TOKEN": "<apiKey>",
+        "DATAROBOT_ENDPOINT": "https://app.datarobot.com/api/v2"
+      }
+    }
+  }
+}
+```
+
+The other clients take the same address.
+
+Two version numbers are in play. The template's release number is the tag you pin. The package
+`datarobot-genai-mcp` in `dr_mcp/mcp_core` has a version of its own, in its `pyproject.toml`. It
+changes when the server code changes, not with every template release, and you don't pin by it
+with the git address.
 
 Before it serves anything, the command checks the credential against DataRobot and stops with a
 message that names the problem: no credential set, an unreachable endpoint, or a credential that
