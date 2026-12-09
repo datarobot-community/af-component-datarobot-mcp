@@ -187,7 +187,10 @@ uv sync
 EE_MARK_NAME=""
 EE_MARK_HASH=""
 if [[ -n "${DATAROBOT_MCP_EXECUTION_ENVIRONMENT_NAME:-}" && -z "${DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT:-}" ]]; then
-  EE_CONTEXT_HASH="$(cat Dockerfile pyproject.toml uv.lock .dockerignore | sha256sum | cut -c1-16)"
+  # Hash every file the Docker build context sends (the Dockerfile copies it all), read
+  # through .dockerignore. The MCP server code (mcp_core) travels with the model files
+  # and is ignored there, so a change to it reuses the same EE.
+  EE_CONTEXT_HASH="$(python3 "${WORKSPACE}/fixtures/e2e/context_hash.py" .)"
   # DataRobot caps non-failed versions per EE at 30 and the CI token cannot delete
   # them. Pick the EE name to use (<name>, <name>-2, ...): one that already holds
   # this context hash, else the latest with room, else a new higher name; warns when one is full. Prints
@@ -201,15 +204,21 @@ if [[ -n "${DATAROBOT_MCP_EXECUTION_ENVIRONMENT_NAME:-}" && -z "${DATAROBOT_DEFA
     export DATAROBOT_MCP_EXECUTION_ENVIRONMENT_NAME="${active_ee_name}"
     append_env_var DATAROBOT_MCP_EXECUTION_ENVIRONMENT_NAME "${active_ee_name}"
   fi
-  reuse_id="$(
+  # Prints "<EE id> <version id>": the version built for this hash, never "the latest",
+  # which another pull request's build may have replaced.
+  reuse_id=""
+  reuse_version_id=""
+  read -r reuse_id reuse_version_id < <(
     python3 "${WORKSPACE}/fixtures/e2e/resolve_ee_reuse.py" resolve \
       --name "${DATAROBOT_MCP_EXECUTION_ENVIRONMENT_NAME}" \
       --context-hash "${EE_CONTEXT_HASH}"
-  )"
-  if [[ -n "${reuse_id}" ]]; then
-    echo "Reusing execution environment '${DATAROBOT_MCP_EXECUTION_ENVIRONMENT_NAME}' (id ${reuse_id}, latest version, context-hash ${EE_CONTEXT_HASH}) — no EE build, no new EE or version"
+  ) || true
+  if [[ -n "${reuse_id}" && -n "${reuse_version_id}" ]]; then
+    echo "Reusing execution environment '${DATAROBOT_MCP_EXECUTION_ENVIRONMENT_NAME}' (id ${reuse_id}, version ${reuse_version_id}, context-hash ${EE_CONTEXT_HASH}) — no EE build, no new EE or version"
     export DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT="${reuse_id}"
+    export DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT_VERSION_ID="${reuse_version_id}"
     append_env_var DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT "${reuse_id}"
+    append_env_var DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT_VERSION_ID "${reuse_version_id}"
   else
     echo "No execution environment holds context-hash ${EE_CONTEXT_HASH}; building via Pulumi on '${DATAROBOT_MCP_EXECUTION_ENVIRONMENT_NAME}' (adds one version, creates the EE if new)"
     EE_MARK_NAME="${DATAROBOT_MCP_EXECUTION_ENVIRONMENT_NAME}"
@@ -237,8 +246,9 @@ echo "Deploying stack ${STACK_NAME}"
 pulumi up --yes --non-interactive
 
 if [[ -n "${EE_MARK_NAME}" ]]; then
-  python3 "${WORKSPACE}/fixtures/e2e/resolve_ee_reuse.py" mark \
-    --name "${EE_MARK_NAME}" --context-hash "${EE_MARK_HASH}" || true
+  # The stack's state names the version this build made; the mark records it with the hash.
+  pulumi stack export | python3 "${WORKSPACE}/fixtures/e2e/resolve_ee_reuse.py" mark \
+    --name "${EE_MARK_NAME}" --context-hash "${EE_MARK_HASH}" --pulumi-state - || true
 fi
 
 python3 - <<'PY'

@@ -60,13 +60,13 @@ jobs:
     steps:
       - name: Checkout (reusable / workflow_call)
         if: github.event_name == 'workflow_call'
-        uses: "actions/checkout@v7"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.git-ref != '' && inputs.git-ref || github.ref }}
 
       - name: Checkout
         if: github.event_name != 'workflow_call'
-        uses: "actions/checkout@v7"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref }}
 

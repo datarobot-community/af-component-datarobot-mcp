@@ -22,7 +22,7 @@ concurrency:
 jobs:
   # Tag the next patch version and cut a GitHub release, if the gate opens.
   release:
-    uses: datarobot-oss/github-actions/.github/workflows/create-release-on-merge.yaml@0.0.33
+    uses: datarobot-oss/github-actions/.github/workflows/create-release-on-merge.yaml@ed5773689d349dfdbf063523927e9111d1ec85ce # 0.0.33
     permissions:
       contents: write
       pull-requests: read

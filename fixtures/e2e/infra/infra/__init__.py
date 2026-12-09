@@ -33,5 +33,8 @@ if use_case_id := os.environ.get("DATAROBOT_DEFAULT_USE_CASE"):
 else:
     use_case = datarobot.UseCase(
         resource_name=f"DataRobot MCP Server [{project_dir.name}]",
+        # The stack name (ci-e2e-afmcp-<case>-<run id>) is what
+        # cleanup_orphan_stacks.py matches, as on every other resource of the run.
+        name=f"DataRobot MCP Server [{pulumi.get_stack()}]",
         description="CI E2E deployment test for DataRobot MCP Server.",
     )

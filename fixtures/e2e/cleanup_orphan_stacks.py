@@ -15,19 +15,23 @@
 
 Deletes, in dependency order (deployments block custom/registered model
 deletion): deployments -> registered models -> custom models -> prediction
-environments -> use cases. Resources are matched by the run-scoped naming
-convention (``[ci-e2e-`` in the name/label); use cases are matched by the CI
-description from fixtures/e2e/infra/infra/__init__.py. The shared execution
-environment (ci-e2e-mcp-server-docker-ee) is intentionally left alone — it is
-reused across runs via the context-hash mechanism.
+environments -> use cases. Only this repository's runs are matched: their
+Pulumi stack is ``ci-e2e-afmcp-<case>-<run id>`` (reusable-deploy-e2e.yaml), so
+every resource name or label holds ``[ci-e2e-afmcp-`` (the use case too, see
+fixtures/e2e/infra/infra/__init__.py). Other projects on the same DataRobot
+account, such as the recipe's ``[ci-e2e-recipe-<case>-<run id>]`` runs, never
+match. Only resources older than ``--min-age-hours`` (default 24) go, so a run
+in progress is left alone; a resource whose creation time cannot be read is
+kept. The shared execution environment (ci-e2e-mcp-server-docker-ee) is never
+touched: it is reused across runs via the context-hash mechanism.
 
-Dry-run by default; pass --delete to actually delete. Run when no deploy E2E
-workflow is in progress, or you may delete a live run's resources.
+Dry-run by default; pass --delete to actually delete.
 
 Usage:
     export DATAROBOT_API_TOKEN=... DATAROBOT_ENDPOINT=https://app.datarobot.com/api/v2
     python3 fixtures/e2e/cleanup_orphan_stacks.py            # list what would go
     python3 fixtures/e2e/cleanup_orphan_stacks.py --delete   # actually delete
+    python3 fixtures/e2e/cleanup_orphan_stacks.py --delete --min-age-hours 6
 """
 
 from __future__ import annotations
@@ -39,21 +43,19 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timedelta, timezone
 
-CI_NAME_MARKER = "[ci-e2e-"
-CI_USE_CASE_DESCRIPTION = "CI E2E deployment test for DataRobot MCP Server."
+# Keep in step with STACK_NAME in .github/workflows/reusable-deploy-e2e.yaml.
+CI_NAME_MARKER = "[ci-e2e-afmcp-"
+DEFAULT_MIN_AGE_HOURS = 24.0
 
-# (route, display-name field, extra predicate) in deletion order.
+# (route, display-name field, creation-time field path) in deletion order.
 RESOURCE_KINDS = (
-    ("deployments", "label", None),
-    ("registeredModels", "name", None),
-    ("customModels", "name", None),
-    ("predictionEnvironments", "name", None),
-    (
-        "useCases",
-        "name",
-        lambda entity: entity.get("description") == CI_USE_CASE_DESCRIPTION,
-    ),
+    ("deployments", "label", ("createdAt",)),
+    ("registeredModels", "name", ("createdAt",)),
+    ("customModels", "name", ("created",)),
+    ("predictionEnvironments", "name", ("importMeta", "dateCreated")),
+    ("useCases", "name", ("createdAt",)),
 )
 
 
@@ -81,19 +83,46 @@ def _list_all(endpoint: str, route: str) -> list[dict]:
     return entities
 
 
-def sweep(endpoint: str, marker: str, delete: bool) -> int:
+def _created_at(entity: dict, field_path: tuple[str, ...]) -> datetime | None:
+    """The entity's creation time (UTC), or None when it is missing or unreadable."""
+    value: object = entity
+    for key in field_path:
+        value = value.get(key) if isinstance(value, dict) else None
+    if not isinstance(value, str):
+        return None
+    try:
+        created = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return created if created.tzinfo else created.replace(tzinfo=timezone.utc)
+
+
+def sweep(endpoint: str, *, delete: bool, min_age: timedelta, now: datetime) -> int:
+    cutoff = now - min_age
     leaked_total = 0
     failed = 0
-    for route, name_field, predicate in RESOURCE_KINDS:
+    for route, name_field, created_field in RESOURCE_KINDS:
         matches = [
             entity
             for entity in _list_all(endpoint, route)
-            if marker in (entity.get(name_field) or "")
-            or (predicate is not None and predicate(entity))
+            if CI_NAME_MARKER in (entity.get(name_field) or "")
         ]
-        print(f"{route}: {len(matches)} leaked")
-        leaked_total += len(matches)
+        old = []
         for entity in matches:
+            created = _created_at(entity, created_field)
+            if created is None:
+                print(f"  kept {entity['id']}  {entity.get(name_field)} (age unknown)")
+            elif created > cutoff:
+                print(
+                    f"  kept {entity['id']}  {entity.get(name_field)} (created {created:%Y-%m-%d %H:%M} UTC)"
+                )
+            else:
+                old.append(entity)
+        print(
+            f"{route}: {len(old)} leaked (older than {min_age}), {len(matches) - len(old)} kept"
+        )
+        leaked_total += len(old)
+        for entity in old:
             label = entity.get(name_field) or entity["id"]
             if not delete:
                 print(f"  would delete {entity['id']}  {label}")
@@ -119,15 +148,27 @@ def sweep(endpoint: str, marker: str, delete: bool) -> int:
     return 1 if failed else 0
 
 
-def main() -> int:
+def _hours(value: str) -> float:
+    hours = float(value)
+    if hours < 0:
+        raise argparse.ArgumentTypeError("must be 0 or more hours")
+    return hours
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--delete",
         action="store_true",
         help="Actually delete (default is a dry-run listing)",
     )
-    parser.add_argument("--marker", default=CI_NAME_MARKER)
-    args = parser.parse_args()
+    parser.add_argument(
+        "--min-age-hours",
+        type=_hours,
+        default=DEFAULT_MIN_AGE_HOURS,
+        help=f"Only resources older than this (default {DEFAULT_MIN_AGE_HOURS:g})",
+    )
+    args = parser.parse_args(argv)
 
     endpoint = os.environ.get("DATAROBOT_ENDPOINT", "").strip().rstrip("/")
     if not endpoint or not os.environ.get("DATAROBOT_API_TOKEN"):
@@ -139,7 +180,12 @@ def main() -> int:
     if not endpoint.endswith("/api/v2"):
         endpoint = f"{endpoint}/api/v2"
 
-    return sweep(endpoint, args.marker, args.delete)
+    return sweep(
+        endpoint,
+        delete=args.delete,
+        min_age=timedelta(hours=args.min_age_hours),
+        now=datetime.now(timezone.utc),
+    )
 
 
 if __name__ == "__main__":
