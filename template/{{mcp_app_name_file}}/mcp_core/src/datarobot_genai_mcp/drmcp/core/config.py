@@ -294,7 +294,8 @@ class MCPServerConfig(DataRobotAppFrameworkBaseSettings):
     mcp_cli_configs: str | None = Field(
         default=None,
         description="Comma-separated list of features to enable: dynamic_tools, dynamic_prompts, "
-        "predictive, gdrive, microsoft_graph, jira, confluence, perplexity, tavily. "
+        "predictive, gdrive, microsoft_graph, jira, confluence, perplexity, tavily, dr_docs, "
+        "use_case, code_execution, optimization, vdb, workload, files_api. "
         "When unset (None), defaults apply. When set to empty string, all listed features are "
         "disabled. Individual env vars (e.g. ENABLE_PREDICTIVE_TOOLS) take precedence when set.",
     )

@@ -105,7 +105,7 @@ Flags take precedence over environment variables, which take precedence over a f
 | Flag | Environment variable | Effect |
 |---|---|---|
 | `--tools TOKENS` | `DATAROBOT_MCP_TOOLS` | Serve only these tools: tool names, `dr_*` categories, and buckets, comma-separated. Default: every DataRobot tool. |
-| `--mode {tools,search}` | `DATAROBOT_MCP_MODE` | `tools` lists every tool. `search` lists one `tool_search` tool and one `call_tool` tool, so the client finds tools when it needs them. |
+| `--mode {tools,search}` | `DATAROBOT_MCP_MODE` | `tools` lists every tool. `search` lists exactly two tools, `tool_search` and `call_tool`, so the client finds tools when it needs them. |
 | `--dynamic-tools` | `MCP_SERVER_REGISTER_DYNAMIC_TOOLS_ON_STARTUP=true` | Also serve the DataRobot tool deployments the user can access. Default: off. |
 | `--dynamic-prompts` | `MCP_SERVER_REGISTER_DYNAMIC_PROMPTS_ON_STARTUP=true` | Also serve the Prompt Management prompts the user can access. Default: off. |
 | `--env-file PATH` | | Read settings from a file of `NAME=value` lines. |
@@ -118,6 +118,17 @@ tool deployments.
 
 A tools list applies to everything the server lists, the tool deployments of `--dynamic-tools`
 included. To keep them while narrowing the DataRobot tools, add `dr_dynamic_tools` to the list.
+
+A tools list can only name what to keep. It has no way to name a tool to leave out, so to turn a
+family off, list the categories you keep. The following examples show both uses:
+
+```bash
+# Keep two categories
+datarobot-mcp --tools dr_predictive,dr_use_cases
+
+# Everything except the workload tools
+datarobot-mcp --tools dr_predictive,dr_deployments,dr_file,dr_db,dr_use_cases,dr_documentation
+```
 
 `--tools` and `DATAROBOT_MCP_TOOLS` reject connector tools and categories, and `--mode` accepts
 only `tools` and `search`.

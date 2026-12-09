@@ -110,6 +110,29 @@ Run `task workload-deployment-flag-check` (invoked automatically by `task instal
 | `MCP_SERVER_REGISTER_DYNAMIC_PROMPTS_ON_STARTUP` | Register discovered prompts during startup | `false` |
 | `MCP_SERVER_PROMPT_REGISTRATION_DUPLICATE_BEHAVIOR` | How to handle duplicate prompt names | `warn` |
 
+### Tool family settings
+
+The server ships 14 tool families, and every one is off by default. Turn a family on with its own variable set to `true`. The following table lists them:
+
+| Family | Variable |
+|---|---|
+| Predictive modeling | `ENABLE_PREDICTIVE_TOOLS` |
+| DataRobot documentation search | `ENABLE_DR_DOCS_TOOLS` |
+| Use Cases | `ENABLE_USE_CASE_TOOLS` |
+| Vector databases | `ENABLE_VDB_TOOLS` |
+| Workload API | `ENABLE_WORKLOAD_TOOLS` |
+| Files API | `ENABLE_FILES_API_TOOLS` |
+| Code execution | `ENABLE_CODE_EXECUTION_TOOLS` |
+| Optimization | `ENABLE_OPTIMIZATION_TOOLS` |
+| Jira | `ENABLE_JIRA_TOOLS` |
+| Confluence | `ENABLE_CONFLUENCE_TOOLS` |
+| Google Drive | `ENABLE_GDRIVE_TOOLS` |
+| Microsoft Graph | `ENABLE_MICROSOFT_GRAPH_TOOLS` |
+| Perplexity | `ENABLE_PERPLEXITY_TOOLS` |
+| Tavily | `ENABLE_TAVILY_TOOLS` |
+
+`MCP_CLI_CONFIGS` is a comma-separated shortcut for the same switches. It accepts `predictive`, `dr_docs`, `use_case`, `vdb`, `workload`, `files_api`, `code_execution`, `optimization`, `jira`, `confluence`, `gdrive`, `microsoft_graph`, `perplexity`, `tavily`, `dynamic_tools`, and `dynamic_prompts`. When it is set, every option it doesn't list is turned off, unless that option's own variable is set. An empty value turns them all off.
+
 ### OpenTelemetry settings
 
 | Variable | Description | Default |

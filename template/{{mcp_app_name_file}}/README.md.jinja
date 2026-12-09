@@ -542,7 +542,7 @@ If you change this code, you maintain your changes. A later template update merg
 | Docker image, workload | The folder is copied in, and `start_server.sh` puts `mcp_core/src` on the Python path |
 | Custom model (serverless) | A custom model holds at most 100 files, so `pulumi up` packs `mcp_core/src` into one file, `mcp_core.zip`, and `start_server.sh` unpacks it before it starts the server |
 
-The code is never installed, anywhere: `{{mcp_app_name_file}}/pyproject.toml` declares it `package = false`, so `uv sync` installs what the code needs and nothing else. An install step therefore needs only `pyproject.toml` and `uv.lock`, which is all DataRobot's own workload build has. On the "[DataRobot] Python 3 MCP" execution environment the packages are already in the image, so a server starts without reaching a package index.
+The code is never installed, anywhere: `{{mcp_app_name_file}}/pyproject.toml` declares it `package = false`, so `uv sync` installs what the code needs and nothing else. An install step therefore needs only `pyproject.toml` and `uv.lock`, which is all DataRobot's own workload build has. On the "[DataRobot] Python 3 MCP" execution environment, the app syncs its own `uv.lock` into the image's packages: at each start for a custom model, and when the image is built for a Workload. When the image already holds the versions the lock asks for, the sync installs nothing and the server starts without reaching a package index. When it does not, as with an older version of the environment, the sync downloads the difference, at each start for a custom model, and needs a reachable package index. A cluster with no package index needs a version of the environment whose packages match the app's `uv.lock`.
 
 ## Updating an existing project
 
