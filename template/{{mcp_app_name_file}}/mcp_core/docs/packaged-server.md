@@ -119,9 +119,6 @@ tool deployments.
 A tools list applies to everything the server lists, the tool deployments of `--dynamic-tools`
 included. To keep them while narrowing the DataRobot tools, add `dr_dynamic_tools` to the list.
 
-`--no-dynamic-tools` and `--no-dynamic-prompts` turn the two off again when the environment or
-the `--env-file` turns them on.
-
 `--tools` and `DATAROBOT_MCP_TOOLS` reject connector tools and categories, and `--mode` accepts
 only `tools` and `search`.
 

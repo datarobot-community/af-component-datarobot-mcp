@@ -88,13 +88,9 @@ class TestApplySettings:
 
         assert env["AUTH_RESOLUTION_STRATEGY"] == "config"
 
-    def test_no_dynamic_flags_win_over_the_environment(self) -> None:
-        env = {"MCP_SERVER_REGISTER_DYNAMIC_TOOLS_ON_STARTUP": "true"}
-
-        cli.apply_settings(_args("--no-dynamic-tools", "--no-dynamic-prompts"), env)
-
-        assert env["MCP_SERVER_REGISTER_DYNAMIC_TOOLS_ON_STARTUP"] == "false"
-        assert env["MCP_SERVER_REGISTER_DYNAMIC_PROMPTS_ON_STARTUP"] == "false"
+    def test_the_no_spellings_are_rejected(self) -> None:
+        with pytest.raises(SystemExit):
+            _args("--no-dynamic-tools")
 
     def test_the_environment_can_switch_dynamic_tools_on(self) -> None:
         env = {"MCP_SERVER_REGISTER_DYNAMIC_TOOLS_ON_STARTUP": "true"}

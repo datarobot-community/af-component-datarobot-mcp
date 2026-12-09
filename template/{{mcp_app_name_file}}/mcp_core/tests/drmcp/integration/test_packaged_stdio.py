@@ -156,7 +156,7 @@ def test_tool_deployments_and_prompts_are_opt_in(datarobot: str, tmp_path: Path)
 def test_search_mode(datarobot: str, tmp_path: Path) -> None:
     env = _environment(datarobot, DATAROBOT_API_TOKEN=KEY, DATAROBOT_MCP_MODE="search")
 
-    names, _ = asyncio.run(_session(env, tmp_path, "--no-dynamic-tools", "--no-dynamic-prompts"))
+    names, _ = asyncio.run(_session(env, tmp_path))
 
     assert names == {"tool_search", "call_tool"}
 
@@ -164,7 +164,7 @@ def test_search_mode(datarobot: str, tmp_path: Path) -> None:
 def test_a_tools_allowlist(datarobot: str, tmp_path: Path) -> None:
     env = _environment(datarobot, DATAROBOT_API_TOKEN=KEY, DATAROBOT_MCP_TOOLS="dr_predictive")
 
-    names, _ = asyncio.run(_session(env, tmp_path, "--no-dynamic-tools", "--no-dynamic-prompts"))
+    names, _ = asyncio.run(_session(env, tmp_path))
 
     assert names == _all_packaged("dr_predictive")
 
@@ -172,9 +172,7 @@ def test_a_tools_allowlist(datarobot: str, tmp_path: Path) -> None:
 def test_a_flag_wins_over_the_environment(datarobot: str, tmp_path: Path) -> None:
     env = _environment(datarobot, DATAROBOT_API_TOKEN=KEY, DATAROBOT_MCP_TOOLS="dr_predictive")
 
-    names, listing = asyncio.run(
-        _session(env, tmp_path, "--tools", "dr_use_cases", "--no-dynamic-tools")
-    )
+    names, listing = asyncio.run(_session(env, tmp_path, "--tools", "dr_use_cases"))
 
     assert names == {"datarobot_usecases_list", "usecases_list_assets"}
     assert "Churn" in listing

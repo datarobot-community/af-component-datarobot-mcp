@@ -83,12 +83,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--dynamic-tools",
-        action=argparse.BooleanOptionalAction,
+        action="store_true",
         help="also serve your DataRobot tool deployments as tools (default: off)",
     )
     parser.add_argument(
         "--dynamic-prompts",
-        action=argparse.BooleanOptionalAction,
+        action="store_true",
         help="also serve your DataRobot Prompt Management prompts (default: off)",
     )
     parser.add_argument(
@@ -116,14 +116,13 @@ def apply_settings(
         environ["DATAROBOT_MCP_TOOLS"] = args.tools
     if args.mode is not None:
         environ["DATAROBOT_MCP_MODE"] = args.mode
-    # Opt-in: with neither spelling of a flag the environment decides, and the
-    # server's own default is off.
+    # Opt-in: without a flag the environment decides, and the server's own default is off.
     for switched_on, name in (
         (args.dynamic_tools, "MCP_SERVER_REGISTER_DYNAMIC_TOOLS_ON_STARTUP"),
         (args.dynamic_prompts, "MCP_SERVER_REGISTER_DYNAMIC_PROMPTS_ON_STARTUP"),
     ):
-        if switched_on is not None:
-            environ[name] = "true" if switched_on else "false"
+        if switched_on:
+            environ[name] = "true"
 
 
 def check_settings(environ: Mapping[str, str]) -> None:
