@@ -72,7 +72,7 @@ In a client configuration, put the same address in the arguments. For example, i
 The other clients take the same address.
 
 Two version numbers are in play. The template's release number is the tag you pin. The package
-`datarobot-genai-mcp` in `dr_mcp/mcp_core` has a version of its own, in its `pyproject.toml`. It
+`datarobot-genai-mcp` that the address installs has a version of its own, in its `pyproject.toml`. It
 changes when the server code changes, not with every template release, and you don't pin by it
 with the git address.
 
