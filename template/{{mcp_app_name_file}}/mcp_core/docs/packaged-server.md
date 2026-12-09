@@ -119,16 +119,40 @@ tool deployments.
 A tools list applies to everything the server lists, the tool deployments of `--dynamic-tools`
 included. To keep them while narrowing the DataRobot tools, add `dr_dynamic_tools` to the list.
 
+### Examples: serve fewer tools
+
 A tools list can only name what to keep. It has no way to name a tool to leave out, so to turn a
-family off, list the categories you keep. The following examples show both uses:
+family off, list the families you keep. A single tool name also works in the list, for example
+`--tools deployment_get_list,datarobot_usecases_list`.
 
-```bash
-# Keep two categories
-datarobot-mcp --tools dr_predictive,dr_use_cases
+The following table shows common ways to narrow what the server lists:
 
-# Everything except the workload tools
-datarobot-mcp --tools dr_predictive,dr_deployments,dr_file,dr_db,dr_use_cases,dr_documentation
-```
+| What you want | Add after `datarobot-mcp` | Tools listed |
+|---|---|---|
+| Everything (default) | Nothing | 73 |
+| Turn the workload family off | `--tools dr_predictive,dr_deployments,dr_use_cases,dr_documentation,dr_db,dr_file` | 52 |
+| Only predictions and deployments | `--tools dr_predictions,dr_deployments` | 14 |
+| Only docs search and use cases | `--tools dr_documentation,dr_use_cases` | 4 |
+| Search mode | `--mode search` | 2: `tool_search` and `call_tool` |
+
+The following table shows the name to give `--tools` for each family:
+
+| Family | Name for `--tools` | Tools |
+|---|---|---|
+| Predictive | `dr_predictive` (or its parts `dr_catalog`, `dr_modeling`, `dr_predictions`) plus `dr_deployments` | 34 |
+| Workload | `dr_workload` | 21 |
+| Files | `dr_file` | 9 |
+| Vector databases | `dr_db` | 5 |
+| Use cases | `dr_use_cases` | 2 |
+| Docs search | `dr_documentation` | 2 |
+
+The counts are for this version of the template and change as tools are added.
+
+In search mode, the client sees two tools. `tool_search` finds a tool by its description, and
+`call_tool` runs it. Every tool stays reachable without filling the client's tool list.
+
+In a client configuration, put the flags after `"datarobot-mcp"` in the `args` list, each word as
+its own string, for example `"--tools", "dr_documentation,dr_use_cases"`.
 
 `--tools` and `DATAROBOT_MCP_TOOLS` reject connector tools and categories, and `--mode` accepts
 only `tools` and `search`.
