@@ -145,6 +145,13 @@ if [[ -z "${DATAROBOT_API_TOKEN:-}" ]]; then
   exit 1
 fi
 
+# Pulumi takes an empty passphrase without a word, and the state it encrypts is
+# uploaded as an artifact of a public repository. Stop before anything is deployed.
+if [[ -z "${PULUMI_CONFIG_PASSPHRASE:-}" ]]; then
+  echo "::error::PULUMI_CONFIG_PASSPHRASE is not set. Add it as a repository secret (any long random value), under Actions and under Dependabot: Settings > Secrets and variables."
+  exit 1
+fi
+
 DATAROBOT_API_TOKEN="$(printf '%s' "${DATAROBOT_API_TOKEN}" | tr -d '\r\n')"
 DATAROBOT_ENDPOINT="$(normalize_datarobot_api_endpoint "${DATAROBOT_ENDPOINT:-https://app.datarobot.com}")"
 export DATAROBOT_API_TOKEN DATAROBOT_ENDPOINT
