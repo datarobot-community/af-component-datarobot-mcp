@@ -25,5 +25,10 @@ dev = [
     "types-requests>=2.31.0",
 ]
 
+# The base component's rules. Without them ruff applies its defaults, which a
+# project's infra is not linted with and which change from one ruff release to the next.
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
 [tool.pytest.ini_options]
 pythonpath = ["."]

@@ -1,7 +1,8 @@
 ---
 # Every action and reusable workflow from another repository is pinned to a full commit
 # SHA, so a moved tag or branch cannot change what runs here with this repo's secrets.
-# Dependabot moves the pins and their version comments.
+# Dependabot moves the pins and their version comments. The same job checks the
+# workflows for two mistakes that pass in silence (test_workflow_conditions.py).
 name: af-component-datarobot-mcp Workflow Pins
 on:
   pull_request:
@@ -10,6 +11,7 @@ on:
       - ".github/workflows/**"
       - ".github/actions/**"
       - ".github/scripts/test_workflow_pins.py"
+      - ".github/scripts/test_workflow_conditions.py"
 permissions:
   contents: read
 concurrency:
@@ -25,4 +27,4 @@ jobs:
       - name: Run the tests
         working-directory: .github/scripts
         run: |
-          python3 -m unittest -v test_workflow_pins
+          python3 -m unittest -v test_workflow_pins test_workflow_conditions

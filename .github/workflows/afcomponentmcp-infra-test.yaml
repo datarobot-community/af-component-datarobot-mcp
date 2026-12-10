@@ -5,13 +5,17 @@ on:
     branches: ["main"]
     paths:
       - "fixtures/**"
-      - "template/infra/**"
+      # All of template/, not only template/infra/: the tests here also read the
+      # app folder's .dockerignore and .datarobot/cli.
+      - "template/**"
       - ".github/workflows/afcomponentmcp-infra-test.yaml"
   pull_request:
     branches: ["main"]
     paths:
       - "fixtures/**"
-      - "template/infra/**"
+      # All of template/, not only template/infra/: the tests here also read the
+      # app folder's .dockerignore and .datarobot/cli.
+      - "template/**"
       - ".github/workflows/afcomponentmcp-infra-test.yaml"
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -53,7 +57,7 @@ jobs:
         working-directory: ./rendered/infra
         run: |
           uv run ruff format --check --diff .
-          uv run ruff check --diff .
+          uv run ruff check .
           uv run mypy --pretty .
         env:
           UV_CACHE_DIR: /.uv_cache
