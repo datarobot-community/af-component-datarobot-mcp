@@ -548,13 +548,13 @@ The code is never installed, anywhere: `{{mcp_app_name_file}}/pyproject.toml` de
 
 ## Updating an existing project
 
-A project made from an earlier version of this template needs a few changes when it takes this one, because the server now runs on FastMCP 4, the MCP SDK 2 and the code in `{{mcp_app_name_file}}/mcp_core`. The steps are in [Upgrading an older project](docs/datarobot-mcp/upgrading.md). The one that is easy to miss: your own tool files must import `dr_mcp_tool` from `datarobot_genai_mcp.drmcp` and `ToolResult` from `fastmcp.tools`. A file that still has the old imports stops the server at start and names the line to change.
+A project made from an earlier version of this template needs a few changes when it takes this one, because the server now runs on FastMCP 4, the MCP SDK 2 and the code in `{{mcp_app_name_file}}/mcp_core`. The steps are in [Upgrading an older project](docs/datarobot-mcp/upgrading.md). Your own tool files must import `dr_mcp_tool` from `datarobot_genai_mcp.drmcp` and `ToolResult` from `fastmcp.tools`: a file that still has the old imports stops the server at start and names the line to change. Two changes are easy to miss, because nothing fails until a tool is called. Deployment tools now act as the caller, so each caller needs their own access to the deployment. And the server no longer reads the `X-DataRobot-Authorization-Context` header: the Jira, Confluence, Google Drive and Microsoft Graph tools take the user's token only from `x-datarobot-<provider>-access-token`.
 
 An update merges the template's changes with yours, and conflicts only in a file that both changed. A project that added a package of its own conflicts in `{{mcp_app_name_file}}/pyproject.toml` and `{{mcp_app_name_file}}/uv.lock`; the same page has the steps that settle those two.
 
-### A project that stays on 11.14 or older
+### A project that stays on the old version
 
-A project made from template 11.14 or older needs Python below 3.14 and takes the `datarobot_genai` library from the "[DataRobot] Python 3 MCP" execution environment. Versions of that environment built since November 2026 run a newer Python, and from this release they hold third-party packages only. An older project cannot start on them: its deployment fails at start with `ModuleNotFoundError` in the logs (`No module named 'requests'`, or `No module named 'datarobot_genai'`).
+A project made from template 11.14 or older, or from MCP component 0.0.89 or older, needs Python below 3.14 and takes the `datarobot_genai` library from the "[DataRobot] Python 3 MCP" execution environment. Versions of that environment built since November 2026 run a newer Python, and from this release they hold third-party packages only. An older project cannot start on them: its deployment fails at start with `ModuleNotFoundError` in the logs (`No module named 'requests'`, or `No module named 'datarobot_genai'`).
 
 This happens when such a project is deployed again after your DataRobot received a new version of the environment, and its `.env` names the environment with no version, or with a version your DataRobot does not have. Both mean "use the latest".
 
@@ -564,7 +564,7 @@ Update the project (the section above), or keep it on a version it can run on. S
 DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT_VERSION_ID=6ae27d1900087a4d6a00326a
 ```
 
-Use the newest of these versions that your DataRobot has. An 11.14 project was started on both:
+Use the newest of these versions that your DataRobot has. A project made from template 11.14 (MCP component 0.0.89) was started on both:
 
 | Version ID | Built | Python |
 |---|---|---|
@@ -623,7 +623,7 @@ task dev
 <details>
 <summary>An older project fails at start - "No module named 'requests'" or "No module named 'datarobot_genai'"</summary>
 
-The project was made from template 11.14 or older and was deployed on a version of the "[DataRobot] Python 3 MCP" execution environment that is too new for it. Update the project, or pin an environment version it can run on: see [A project that stays on 11.14 or older](#a-project-that-stays-on-1114-or-older).
+The project was made from template 11.14 or older, or from MCP component 0.0.89 or older, and was deployed on a version of the "[DataRobot] Python 3 MCP" execution environment that is too new for it. Update the project, or pin an environment version it can run on: see [A project that stays on the old version](#a-project-that-stays-on-the-old-version).
 
 </details>
 
