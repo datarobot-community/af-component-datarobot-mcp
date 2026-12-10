@@ -32,15 +32,16 @@ expected_checks:
   # filter in afcomponentmcp-server-test.yaml covers every path in
   # `allowed_paths` below. On a resync that edits pyproject.toml.jinja this
   # standalone run reports `skipped` (a pass), and the real server test runs as
-  # "Server test (post-lock)" inside afcomponentmcp-update-uv-lock.yaml.
+  # "Server test (post-lock) / Test MCP Server Startup & Tools", called by
+  # afcomponentmcp-update-uv-lock.yaml with the commit it pushed.
   - "Test MCP Server Startup & Tools"
-# Deliberately absent: the post-lock server test and the four E2E deploys fire
-# only on a resync that edits pyproject.toml.jinja, never on a Dependabot PR,
-# and the E2E suites need DATAROBOT_API_TOKEN, which a Dependabot event cannot
-# read. When they do run, `block_on_any_failure` and the bot's refusal to merge
-# while anything is in progress cover them. `Test Infra` is path-filtered to
-# fixtures/ and template/infra/, which neither bot touches. The release workflow
-# runs only on push.
+# Deliberately absent: the post-lock server test, the four E2E deploys and
+# `Test Infra`. None reports on every PR: each is path-filtered, and fires on a
+# resync that edits pyproject.toml.jinja and on a Dependabot PR that touches a
+# workflow file it is filtered on. They do run on Dependabot PRs:
+# DATAROBOT_API_TOKEN is a Dependabot secret here too. When they run,
+# `block_on_any_failure` and the bot's refusal to merge while anything is in
+# progress cover them. The release workflow runs only on push.
 
 # Refuse when ANY check is failing, listed or not. `skipped` and `neutral`
 # count as a pass.

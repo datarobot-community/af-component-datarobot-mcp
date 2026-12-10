@@ -3,16 +3,18 @@
 # Execution environment env vars (also documented in mcp_execution_environment.py):
 #
 # DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT
-#   Selects an existing EE to reuse. Skips the Docker build (e.g. GenAI Agents).
+#   Selects an existing EE to reuse (24-hex id or platform name, e.g.
+#   "[DataRobot] Python 3 MCP"). Skips the Docker build.
 #
 # DATAROBOT_MCP_EXECUTION_ENVIRONMENT_NAME
 #   Only when DEFAULT is empty: names a new EE built from scratch. CI uses a
 #   stable value (serverless-docker below) so each run imports/updates one shared
 #   EE (survives stack destroy) instead of creating duplicates per workflow run.
-#   On top of that, run_deploy_e2e.sh hashes the docker context (Dockerfile,
-#   pyproject.toml, uv.lock, .dockerignore) and stamps it on the shared EE's
-#   description (resolve_ee_reuse.py): when the hash is unchanged the run flips
-#   to DEFAULT=<ee id> and skips the ~7-10 min remote image build entirely; any
+#   On top of that, run_deploy_e2e.sh hashes the docker context (every file
+#   .dockerignore lets through, context_hash.py) and stamps it on the shared EE's
+#   description with the version that build made (resolve_ee_reuse.py): when the
+#   hash is unchanged the run flips to DEFAULT=<ee id> and VERSION_ID=<that
+#   version> and skips the ~7-10 min remote image build entirely; any
 #   docker-context change still exercises the full build path.
 #
 # To add a new case:
@@ -34,7 +36,7 @@ use_cases:
 
   serverless-ee:
     # DEFAULT set → reuse platform EE; NAME is ignored on this path.
-    description: Custom model (serverless) deploy with pinned GenAI Agents EE
+    description: Custom model (serverless) deploy with pinned platform MCP EE
     workflow: afcomponentmcp-deploy-e2e-serverless-ee.yaml
     env:
       ENABLE_MCP_ON_WORKLOAD_API: "false"
@@ -52,7 +54,7 @@ use_cases:
       DATAROBOT_DEFAULT_MCP_EXECUTION_ENVIRONMENT_VERSION_ID: ""
 
   workload-ee:
-    description: Workload deploy with generated Dockerfile and pinned GenAI Agents EE
+    description: Workload deploy with generated Dockerfile and pinned platform MCP EE
     workflow: afcomponentmcp-deploy-e2e-workload-ee.yaml
     env:
       ENABLE_MCP_ON_WORKLOAD_API: "true"

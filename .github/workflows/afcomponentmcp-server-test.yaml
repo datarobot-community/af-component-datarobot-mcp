@@ -37,8 +37,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
+  # Update uv.lock calls this workflow with the commit it pushed (`git-ref`). A called
+  # workflow sees its caller's event, so that input, not the event name, tells the call
+  # from a direct run: the call always tests, a direct pull request run leaves a
+  # dependency change to that call.
   dep-pr-filter:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && inputs.git-ref == ''
     uses: ./.github/workflows/reusable-dep-pr-paths-filter.yaml
 
   test-mcp-server:
@@ -46,7 +50,7 @@ jobs:
     needs: dep-pr-filter
     if: >-
       always() &&
-      (github.event_name == 'workflow_call' ||
+      (inputs.git-ref != '' ||
       (github.event_name == 'pull_request' &&
       needs.dep-pr-filter.result == 'success' &&
       needs.dep-pr-filter.outputs.pyproject != 'true') ||
@@ -58,17 +62,10 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Checkout (reusable / workflow_call)
-        if: github.event_name == 'workflow_call'
-        uses: "actions/checkout@v7"
-        with:
-          ref: ${{ inputs.git-ref != '' && inputs.git-ref || github.ref }}
-
       - name: Checkout
-        if: github.event_name != 'workflow_call'
-        uses: "actions/checkout@v7"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref }}
+          ref: ${{ inputs.git-ref || (github.event_name == 'pull_request' && github.head_ref) || github.ref }}
 
       - name: Setup caching
         uses: ./.github/actions/setup-caching

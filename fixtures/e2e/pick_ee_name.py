@@ -24,7 +24,7 @@ creates no version, so reuse is decided first and ignores the cap; only a build
 needs room.
 
 1. Reuse: if ``--context-hash`` is given and any EE in the family carries it in
-   its description (see resolve_ee_reuse.py) with a successful latest version,
+   its description with the version built for it (see resolve_ee_reuse.py),
    use it. The highest-numbered match wins. The caller then skips the build.
 2. Build: otherwise use the highest-numbered existing EE while it is under the
    cap (failed builds do not count toward it). If it is full, use the next
@@ -52,9 +52,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from resolve_ee_reuse import pinned_version
+
 PAGE_SIZE = 100
-# Keep in sync with HASH_MARKER in resolve_ee_reuse.py.
-HASH_MARKER = "context-hash="
 
 
 def _api_request(method: str, url: str) -> dict:
@@ -144,8 +144,7 @@ def choose_name(endpoint: str, name: str, cap: int, context_hash: str) -> str:
         suffix
         for suffix, environment in family.items()
         if context_hash
-        and f"{HASH_MARKER}{context_hash}" in (environment.get("description") or "")
-        and (environment.get("latestVersion") or {}).get("buildStatus") == "success"
+        and pinned_version(environment.get("description") or "", context_hash)
     ]
     if reusable:
         chosen = _candidate(name, max(reusable))

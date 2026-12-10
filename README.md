@@ -112,6 +112,8 @@ After applying this component, MCP guides are available under `docs/datarobot-mc
 | [Custom tools](template/docs/datarobot-mcp/custom_tools.md.jinja) | Author domain-specific tools |
 | [Deployment info tools](template/docs/datarobot-mcp/deployment_info_tools.md) | Query deployment features and build prediction datasets |
 | [OAuth authentication](template/docs/datarobot-mcp/oauth_authentication.md) | Configure resource-server OAuth, scopes, and Cross-Application Access |
+| [Extending the server](template/docs/datarobot-mcp/extending_the_server.md.jinja) | Add prompts, resources, HTTP routes and middleware from your own files, without editing the server's code |
+| [Upgrading an older project](template/docs/datarobot-mcp/upgrading.md.jinja) | Take this version into a project made from component 0.0.89 or older |
 
 ## Updating
 
@@ -129,6 +131,15 @@ you can run this to have more control over the process:
 ```bash
 uvx copier update -a .datarobot/answers/drmcp-<mcp_app_name>.yml -A
 ```
+
+An update merges the template's changes with yours. It conflicts only in a file that both
+changed, and only where the same lines changed. The MCP server's own code sits in
+`<mcp_app_name>/mcp_core`; code you add under `<mcp_app_name>/app` is never touched, so add
+to the server from there (see [Extending the server](template/docs/datarobot-mcp/extending_the_server.md.jinja)).
+
+A project made from component 0.0.89 or older needs a few changes when it takes this
+version, because the server now runs on FastMCP 4, the MCP SDK 2 and the code in
+`mcp_core`. They are listed in [Upgrading an older project](template/docs/datarobot-mcp/upgrading.md.jinja).
 
 # Use with an agent application
 
