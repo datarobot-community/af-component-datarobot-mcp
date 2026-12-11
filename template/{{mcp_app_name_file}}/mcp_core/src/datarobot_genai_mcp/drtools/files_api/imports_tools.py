@@ -65,6 +65,7 @@ _IMPORT_STATUS_NOTE = (
         "Example: file_import(path='dr://abc123/in/', source='data_source', "
         "data_source_id='ds-123')"
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": True},
     display_name="Files — Import",
     description_ui=(
         "Starts a background import of a large or remote file from a URL or data "
@@ -146,6 +147,7 @@ async def file_import(
         "Example: file_get_status(status_id='abc123')\n"
         "Example: file_get_status(status_id='abc123', target_status='completed')"
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Files — Import status",
     description_ui="Fetches the current status of a background import.",
 )

@@ -214,6 +214,7 @@ def _overview(spec: dict[str, Any]) -> dict[str, Any]:
         "Example (endpoint): read_openapi_spec(path='/workloads')\n"
         "Example (search):   read_openapi_spec(search='replica')"
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Workload — Read OpenAPI spec",
     description_ui=(
         "Query the live Workload API OpenAPI specification: overview, endpoint and "

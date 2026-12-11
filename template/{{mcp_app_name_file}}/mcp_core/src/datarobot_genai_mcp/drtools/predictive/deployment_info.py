@@ -59,6 +59,7 @@ def _feature_importance_value(feature: Any) -> float:
         "need describing). Narrower feature-only view is deployment_get_features; model training "
         "diagnostics stay on the project (modeling_get_modeldetails)."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Deployment — Get info",
     description_ui=(
         "Get deployment scoring information (feature details, model settings, and deployment ID)."
@@ -140,6 +141,7 @@ async def deployment_get_info(
         "deployment_get_info as well. Output feeds predict_score_inline_realtime CSV/JSON, not "
         "batch catalog jobs or project model scoring."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Deployment — Generate prediction sample",
     description_ui=(
         "Generate sample prediction rows with required columns for valid prediction output."
@@ -245,6 +247,7 @@ async def deployment_generate_prediction_sample(
         "dataset when CSV; not for "
         "catalog dataset_id flows or JSON-only payloads."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Deployment — Validate prediction data",
     description_ui="Validate inline CSV prediction data against a deployment schema.",
 )
@@ -391,6 +394,7 @@ async def deployment_validate_prediction_data(
         "narrative. Read-only; subset of deployment_get_info (which remains the default first "
         "call for predict_score_inline_realtime prep)."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Deployment — Get features",
     description_ui="Get input features, including target summary, for a deployment.",
 )

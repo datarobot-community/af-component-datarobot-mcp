@@ -96,10 +96,12 @@ def smoke_drmcp_builtin() -> None:
     server = build_packaged_server()
     tools = asyncio.run(server.list_tools(run_middleware=False))
     assert len(tools) > 50, len(tools)
-    help_text = subprocess.run(
-        ["datarobot-mcp", "--help"], check=True, capture_output=True, text=True
-    ).stdout
-    assert "DATAROBOT_TOKEN_COMMAND" in help_text
+    # Both names: `uvx` runs the one named like the package when the line names none.
+    for command in ("datarobot-mcp", "datarobot-genai-mcp"):
+        help_text = subprocess.run(
+            [command, "--help"], check=True, capture_output=True, text=True
+        ).stdout
+        assert "DATAROBOT_TOKEN_COMMAND" in help_text, command
     _absent(*CONNECTOR_TOOL_LIBS, *OTHER_HEAVY_LIBS)
 
 

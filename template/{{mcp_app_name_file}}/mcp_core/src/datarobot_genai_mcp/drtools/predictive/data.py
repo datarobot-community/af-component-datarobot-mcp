@@ -17,6 +17,7 @@ import binascii
 import io
 import itertools
 import logging
+import re
 from typing import Annotated
 from typing import Any
 
@@ -39,6 +40,17 @@ logger = logging.getLogger(__name__)
 # The server-side validator (DataStorePreviewQueryValidator) allows up to 10_000;
 # we stay just under it.
 _PREVIEW_QUERY_MAX_ROWS = 9999
+
+# What catalog_query_datastore refuses to send. Comments, strings and quoted names are
+# taken out first, so a word inside them does not count.
+_SQL_COMMENT_OR_QUOTED = re.compile(
+    r"""--[^\n]*|/\*.*?\*/|'(?:[^']|'')*'|"(?:[^"]|"")*"|`[^`]*`""", re.DOTALL
+)
+_SQL_WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_$]*")
+_SQL_READ_STARTS = frozenset({"select", "with"})
+# A statement that starts as a read can still write: WITH gone AS (DELETE ...) SELECT ...,
+# SELECT ... INTO a_new_table, SELECT ... FOR UPDATE.
+_SQL_WRITE_WORDS = frozenset({"insert", "update", "delete", "merge", "into"})
 
 # GET externalDataStores/ with no `type` defaults to JDBC-only and returns [] when
 # the user only has native-database or connector stores. `all` returns every kind.
@@ -77,6 +89,7 @@ def _serialize_datastore_params(params: Any) -> dict[str, Any]:
         "Autopilot, scoring, or inspection. Not for listing existing items "
         "(catalog_list_datasets), not external DB browsing (catalog_list_datastores)."
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": False},
     display_name="Catalog — Upload dataset",
     description_ui="Upload or register a dataset from a local file or URL.",
 )
@@ -164,6 +177,7 @@ async def catalog_upload_dataset(
         "Follow with "
         "catalog_get_preview or scoring tools that take dataset_id."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Catalog — List datasets",
     description_ui="List datasets registered in DataRobot.",
 )
@@ -229,6 +243,7 @@ async def catalog_list_datasets(
         "Lighter than full EDA (catalog_analyze_dataset / catalog_get_eda_insights); not datastore "
         "SQL (catalog_query_datastore)."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Catalog — Get preview",
     description_ui="Get metadata and optional sample rows for a dataset.",
 )
@@ -277,6 +292,7 @@ async def catalog_get_preview(
         "Next step: catalog_browse_datastore "
         "or catalog_query_datastore."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Catalog — List datastores",
     description_ui="List external database and storage connections configured in DataRobot.",
 )
@@ -355,6 +371,7 @@ async def catalog_list_datastores(
         "tables, or folders inside one connection. Read-only; optional path, search filter, "
         "pagination. Not SQL execution (catalog_query_datastore), not catalog dataset listing."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Catalog — Browse datastore",
     description_ui="Browse schemas, tables, or folders inside an external datastore.",
 )
@@ -413,15 +430,41 @@ async def catalog_browse_datastore(
         )
 
 
+def read_only_sql_problem(sql: str) -> str | None:
+    """Return why *sql* is not one read-only SELECT statement, or None when it is.
+
+    A guard, not a proof: it reads the statement's words, not what they do, so a function
+    with a side effect still passes. The connection's own permissions are the real limit,
+    which is why the tool keeps its destructive hint.
+    """
+    bare = _SQL_COMMENT_OR_QUOTED.sub(" ", sql)
+    statements = [part for part in bare.split(";") if part.strip()]
+    if not statements:
+        return "it is empty"
+    if len(statements) > 1:
+        return "it holds more than one statement"
+    words = [word.lower() for word in _SQL_WORD.findall(statements[0])]
+    if not words:
+        return "it holds no SELECT"
+    if words[0] not in _SQL_READ_STARTS:
+        return f"it starts with {words[0].upper()}"
+    written = sorted(set(words) & _SQL_WRITE_WORDS)
+    if written:
+        return f"it contains {', '.join(word.upper() for word in written)}"
+    return None
+
+
 @tool_metadata(
     tags=("DataRobot", "Predictive", "Catalog"),
     description=(
         "[Datastore—run SQL] Use when the user wants to execute a SQL SELECT against "
         "one saved external connection. Requires datastore_id from catalog_list_datastores; "
         "returns "
-        "rows, columns, and row count up to limit. Not DataRobot catalog inspection "
+        "rows, columns, and row count up to limit. Runs one read-only SELECT (it may start "
+        "with WITH); any other statement is refused. Not DataRobot catalog inspection "
         "(catalog_get_preview), not browsing without SQL (catalog_browse_datastore)."
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": True},
     display_name="Catalog — Query datastore",
     description_ui="Run a SQL query against an external datastore.",
 )
@@ -442,6 +485,12 @@ async def catalog_query_datastore(
         raise ToolError("Datastore ID must be provided", kind=ToolErrorKind.VALIDATION)
     if not sql:
         raise ToolError("SQL query must be provided", kind=ToolErrorKind.VALIDATION)
+    if problem := read_only_sql_problem(sql):
+        raise ToolError(
+            f"Only one read-only SELECT statement can be run here, and {problem}. "
+            "Send a single SELECT (it may start with WITH).",
+            kind=ToolErrorKind.VALIDATION,
+        )
     if offset < 0:
         raise ToolError("offset must be non-negative", kind=ToolErrorKind.VALIDATION)
 

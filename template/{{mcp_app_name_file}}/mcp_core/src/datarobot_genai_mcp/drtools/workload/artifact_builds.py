@@ -52,6 +52,7 @@ from datarobot_genai_mcp.drtools.workload.build_status import annotate_build_dep
         "Example (logs): artifact_get_build(artifact_id='art-abc', build_id='bld-xyz', "
         "include_logs=True)"
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Artifact — Get build",
     description_ui=(
         "Read image builds for an artifact: list them, or get a single build's "
@@ -127,6 +128,7 @@ async def artifact_get_build(
         "Example (delete):  artifact_build_run_action(artifact_id='art-abc', action='delete', "
         "build_id='bld-xyz')"
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": True},
     display_name="Artifact Build — Run action",
     description_ui=(
         "Run an action on artifact image builds: trigger a build for a draft "

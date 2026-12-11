@@ -85,10 +85,9 @@ COPY fips/fix-openssl-cnf.sh /tmp/fix-openssl-cnf.sh
 RUN sh /tmp/fix-openssl-cnf.sh /etc/ssl/openssl.cnf && rm /tmp/fix-openssl-cnf.sh
 
 # cryptography loads OpenSSL's legacy provider on import unless this is set.
-# UV_NO_BINARY_PACKAGE: a later `uv sync` (a deploy syncing its own lock at start) keeps
-# this source build when the lock asks for the same version, and fails when it asks for
-# another one, instead of quietly installing the PyPI wheel, which carries its own
-# non-FIPS OpenSSL.
+# UV_NO_BINARY_PACKAGE: no later `uv sync` (a deploy syncing its own lock at start) ever
+# installs the PyPI wheel, which carries its own non-FIPS OpenSSL. start_server.sh reads
+# the variable and leaves this source build in place, whatever version the lock asks for.
 ENV CRYPTOGRAPHY_OPENSSL_NO_LEGACY=1 \
     UV_NO_BINARY_PACKAGE=cryptography
 

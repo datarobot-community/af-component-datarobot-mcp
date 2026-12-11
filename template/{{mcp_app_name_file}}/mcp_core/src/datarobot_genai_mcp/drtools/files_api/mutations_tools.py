@@ -89,6 +89,7 @@ def _coerce_json_encoded_list(value: Any) -> Any:
         "Example (binary): file_write(path='dr://abc123/logo.png', content='<b64>', "
         "encoding='base64')"
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": True},
     display_name="Files — Write",
     description_ui=(
         "Writes inline text or binary content to a file under a catalog directory, "
@@ -147,6 +148,7 @@ async def file_write(
         "Example (glob): file_upload(local_path='/tmp/**/*.csv', path='dr://abc123/csv/', "
         "recursive=True)"
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": True},
     display_name="Files — Upload",
     description_ui=(
         "Streams files, directories, or glob matches from the server's local disk "
@@ -231,6 +233,7 @@ async def file_upload(
         "Example: file_manage(action='copy', path='dr://abc123/a.txt', "
         "target_path='dr://abc123/b.txt', overwrite='replace')"
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": True},
     display_name="Files — Manage",
     description_ui=(
         "Runs structural filesystem actions: create catalog directory, delete, copy, move, or "

@@ -57,8 +57,9 @@ class DatarobotPackagedTools:
     tools:
         Which DataRobot tools to mount: the same tokens as ``datarobot-mcp --tools``
         (tool names, ``dr_*`` categories and buckets), comma-separated. None mounts
-        every DataRobot tool. Connector tools (Jira, Google Drive, ...) are never
-        part of the packaged server.
+        every DataRobot tool but the Workload API ones (see ``workload_tools``).
+        Connector tools (Jira, Google Drive, ...) are never part of the packaged
+        server.
     namespace:
         None (the default) keeps each tool's own name, the one it has in
         ``datarobot-mcp`` and in DataRobot's hosted MCP server. A DataRobot tool named
@@ -66,10 +67,16 @@ class DatarobotPackagedTools:
         resolves it, and
         mounted tools are named ``<namespace>_<tool>``. Lower-case letters, digits and
         single underscores, starting with a letter, at most 20 characters.
+    workload_tools:
+        True also mounts the Workload API tools when ``tools`` is None. They are off
+        by default because the Workload API serves only users with a GenAI Builder
+        or Agentic Builder seat license. A ``tools`` list decides by itself: it
+        mounts them when it names them (``dr_workload``, or a tool's name).
     """
 
     tools: str | None = None
     namespace: str | None = None
+    workload_tools: bool = False
 
     def __post_init__(self) -> None:
         if self.namespace is not None and not (
@@ -124,11 +131,13 @@ def _require_builtin_extra() -> None:
         )
 
 
-def build_packaged_server(*, tools: str | None = None) -> FastMCP:
+def build_packaged_server(*, tools: str | None = None, workload_tools: bool = False) -> FastMCP:
     """Build the packaged DataRobot MCP server, with no process-wide side effects.
 
     The server holds the DataRobot tool families (``DATAROBOT_TOOL_TYPES``) and never
-    a connector family, whatever the ``ENABLE_*_TOOLS`` flags say. It carries no
+    a connector family, whatever the ``ENABLE_*_TOOLS`` flags say. The Workload API
+    family is left out unless it is asked for, because the Workload API serves only
+    users with a GenAI Builder or Agentic Builder seat license. It carries no
     filter transform of its own: whoever serves it applies the filters once.
 
     It leaves the credential configuration alone, because that is process-wide. The
@@ -143,7 +152,10 @@ def build_packaged_server(*, tools: str | None = None) -> FastMCP:
     tools:
         Which tools to register: tool names, ``dr_*`` categories and buckets,
         comma-separated, the same tokens as ``x-datarobot-mcp-tools``. None registers
-        every DataRobot tool.
+        every DataRobot tool but the Workload API ones. A list registers what it
+        names, the Workload API tools included.
+    workload_tools:
+        True also registers the Workload API tools when *tools* is None.
 
     Raises
     ------
@@ -157,13 +169,20 @@ def build_packaged_server(*, tools: str | None = None) -> FastMCP:
     from datarobot_genai_mcp.drmcp.core.drtools_registry import load_tool_families
     from datarobot_genai_mcp.drmcp.core.mcp_instance import DataRobotMCP
     from datarobot_genai_mcp.drmcp.core.tool_config import DATAROBOT_TOOL_TYPES
+    from datarobot_genai_mcp.drmcp.core.tool_config import ToolType
     from datarobot_genai_mcp.drmcpbase.fastmcp_transforms.utils import filter_tools_by_allowlist
     from datarobot_genai_mcp.drmcputils.categories import parse_tool_allowlist_header
 
-    server = DataRobotMCP(name=PACKAGED_SERVER_NAME, on_duplicate="error")
-    load_tool_families(DATAROBOT_TOOL_TYPES, server=server, strict=True)
-
     allowlist = parse_tool_allowlist_header(tools)
+    # A tools list names what it wants, so every family is there for it to pick from.
+    families = tuple(
+        tool_type
+        for tool_type in DATAROBOT_TOOL_TYPES
+        if tool_type != ToolType.WORKLOAD or workload_tools or allowlist is not None
+    )
+    server = DataRobotMCP(name=PACKAGED_SERVER_NAME, on_duplicate="error")
+    load_tool_families(families, server=server, strict=True)
+
     if allowlist is not None:
         registered = run_sync(server.list_tools(run_middleware=False))
         keep = {tool.name for tool in filter_tools_by_allowlist(registered, allowlist)}

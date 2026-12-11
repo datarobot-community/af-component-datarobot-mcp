@@ -203,6 +203,7 @@ def _build_dataset_insights(df: pd.DataFrame) -> dict[str, Any]:
         "(catalog_suggest_ml_problems calls this "
         "internally)."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Catalog — Analyze dataset",
     description_ui="Return profile of an AI Catalog dataset (columns, types, and missing values).",
 )
@@ -227,6 +228,7 @@ async def catalog_analyze_dataset(
         "or deep EDA "
         "(catalog_get_eda_insights)."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Catalog — Suggest ML problems",
     description_ui="Recommend a target (which defines a problem type) from a dataset.",
 )
@@ -263,6 +265,7 @@ async def catalog_suggest_ml_problems(
         "upload data. Heavier than catalog_analyze_dataset; not time-series eligibility "
         "(catalog_check_timeseries_eligibility)."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Catalog — Get EDA insights",
     description_ui=(
         "Run exploratory data analysis (EDA) on a dataset and return summary statistics."
@@ -619,6 +622,7 @@ def _analyze_target_for_use_cases(df: pd.DataFrame, target_col: str) -> list[Use
         "(deployment_create_deployment), not batch scoring (predict_*), not dataset upload "
         "(catalog_upload_dataset) unless they already registered data."
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": False},
     display_name="Modeling — Start Autopilot",
     description_ui="Start or resume Autopilot training for a modeling project.",
 )
@@ -714,6 +718,7 @@ async def modeling_start_autopilot(
         "not deployment "
         "monitoring (deployment_get_prediction_history)."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Modeling — Get ROC curve",
     description_ui=(
         "Get ROC curve data (classification, performance, and statistics) for a "
@@ -779,11 +784,13 @@ async def modeling_get_model_roc(
     tags=("DataRobot", "Predictive", "Modeling"),
     description=(
         "[Project—global feature impact] Use for training-time global feature impact on one "
-        "leaderboard model (may wait while impact is computed). Read-only. Not per-row SHAP from "
+        "leaderboard model. Starts the computation when the model has none, and may wait "
+        "while impact is computed. Not per-row SHAP from "
         "live deployment predictions "
         "(those come from predict_score_inline_realtime explanation flags), not "
         "lift chart bins (modeling_get_model_lift_chart)."
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": True},
     display_name="Modeling — Get feature impact",
     description_ui=(
         "Get feature impact for a model, which identifies the features most strongly "
@@ -822,6 +829,7 @@ async def modeling_get_model_feature_impact(
         "metrics dump "
         "(modeling_get_modeldetails)."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Modeling — Get lift chart",
     description_ui="Get lift chart data for a binary or multiclass classification model.",
 )

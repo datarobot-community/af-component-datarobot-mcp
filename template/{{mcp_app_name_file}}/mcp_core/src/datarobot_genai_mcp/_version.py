@@ -20,4 +20,4 @@ imports the source without installing it. Keep it equal to ``version`` in
 Shared Code Version check fail when the two differ.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"

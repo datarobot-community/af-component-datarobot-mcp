@@ -44,6 +44,7 @@ from datarobot_genai_mcp.drtools.pagination import merge_pagination_metadata
         "Example: workload_stats_get(workload_id='wkld-abc')\n"
         "Example: workload_stats_get(workload_id='wkld-abc', response_time_quantile=0.95)"
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Workload — Get stats",
     description_ui=(
         "Get aggregated performance stats for a workload: request count, error "
@@ -107,6 +108,7 @@ async def workload_stats_get(
         "Example: workload_logs_get(workload_id='wkld-abc', level='error', "
         "start_time='2026-01-01T00:00:00Z')"
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Workload — Logs",
     description_ui=(
         "Retrieve OTel log lines for a workload, filtered by level, time window, "
@@ -199,6 +201,7 @@ _ACTIVITY_RESULT_KEY: dict[str, str] = {
         "history and events are paginated (limit/offset); related ignores pagination.\n\n"
         "Example: workload_activity_get(workload_id='wkld-abc', kind='events')"
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Workload — Activity",
     description_ui=(
         "Inspect a workload's deployment history, status-change and error "
@@ -269,6 +272,7 @@ async def workload_activity_get(
         "Example (details): workload_proton_get(workload_id='wkld-abc', proton_id='ptn-xyz', "
         "include_status_details=True)"
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Workload — Get proton",
     description_ui=(
         "Inspect Proton Pod instances for a workload, optionally with "
