@@ -598,7 +598,9 @@ class DataRobotMCPServer:
         Without a namespace each tool keeps its own name, so a team tool with the same
         name would shadow it silently; that stops startup instead, naming both.
         """
-        packaged_server = build_packaged_server(tools=packaged.tools)
+        packaged_server = build_packaged_server(
+            tools=packaged.tools, workload_tools=packaged.workload_tools
+        )
         packaged_names = {
             tool.name for tool in run_sync(packaged_server.list_tools(run_middleware=False))
         }

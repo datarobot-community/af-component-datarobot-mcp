@@ -182,6 +182,7 @@ class ModelEncoder(json.JSONEncoder):
         "(deployment_get_info), "
         "not full diagnostics (modeling_get_modeldetails)."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Modeling — Get best model",
     description_ui="Get the top-performing model on the model leaderboard.",
 )
@@ -257,6 +258,7 @@ async def models_get_bestmodel(
         "Starts an async project scoring job; "
         "returns scoring_job_id and related dataset IDs, not prediction rows."
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": False},
     display_name="Modeling — Score dataset",
     description_ui=(
         "Score a catalog dataset with a trained model from a project leaderboard (async job)."
@@ -306,6 +308,7 @@ async def modeling_score_dataset(
         "modeling_get_modeldetails, "
         "deployment_create_deployment, or modeling_score_dataset using a chosen model_id."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Modeling — List models",
     description_ui="List all models on the leaderboard.",
 )
@@ -362,10 +365,12 @@ async def modeling_list_models(
     description=(
         "[Project—model diagnostics] Use when the user asks for training-time detail on one "
         "leaderboard model: target, project metric, validation metrics, optional feature impact "
-        "and ROC. Read-only. For MLOps deployment input columns and prediction contract, use "
+        "and ROC. With feature impact on (the default), it starts that computation when the "
+        "model has none. For MLOps deployment input columns and prediction contract, use "
         "deployment_get_info instead. For ROC-only or lift-only charts with explicit source "
         "fold, see modeling_get_model_roc / modeling_get_model_lift_chart."
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": True},
     display_name="Modeling — Get model details",
     description_ui="Get training metrics and diagnostics for a model on the leaderboard.",
 )
@@ -426,6 +431,7 @@ async def modeling_get_modeldetails(
         "not train. Not general EDA (catalog_get_eda_insights / catalog_analyze_dataset) and not "
         "tabular-only Autopilot start (modeling_start_autopilot without TS-specific checks)."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Catalog — Check time series eligibility",
     description_ui="Check whether a dataset is ready for time series modeling.",
 )

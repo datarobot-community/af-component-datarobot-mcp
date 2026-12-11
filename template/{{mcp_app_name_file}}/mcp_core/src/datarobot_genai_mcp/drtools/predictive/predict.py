@@ -96,6 +96,7 @@ def _batch_job_submitted_payload(job: Any, deployment_id: str, input_desc: str) 
         "rows (predict_score_inline_realtime). For synchronous small catalog scoring use "
         "predict_score_catalog_realtime."
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": False},
     display_name="Predictions — Batch from dataset",
     description_ui="Generate batch predictions from a deployment using a supplied dataset.",
 )
@@ -142,6 +143,7 @@ async def predict_batch_predictions_from_dataset(
         "then predict_get_batch_results or download url. Not catalog-only scoring without "
         "project context, not inline CSV in chat."
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": False},
     display_name="Predictions — Batch from holdout",
     description_ui="Generate batch predictions from a deployment using the holdout partition data.",
 )
@@ -212,6 +214,7 @@ async def predict_batch_predictions_from_partition(
         "predict_get_batch_results or download url. Lightweight (no CSV body). Raises on "
         "terminal failure. Not for modeling_score_dataset jobs."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Predictions — Get batch job status",
     description_ui="Check status of a batch prediction job.",
 )
@@ -268,6 +271,7 @@ async def predict_get_batch_job_status(
         "large, the error includes the download url—fetch with API authentication. Does not start "
         "scoring; not for modeling_score_dataset jobs."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Predictions — Get batch results",
     description_ui="Download scored results from a completed batch prediction job.",
 )

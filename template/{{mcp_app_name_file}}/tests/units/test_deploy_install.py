@@ -117,12 +117,13 @@ class TestStartScriptPicksTheVenv:
         )
         return bundle
 
-    def _start(self, bundle: Path) -> list[str]:
+    def _start(self, bundle: Path, **settings: str) -> list[str]:
         root = bundle.parent
         env = {
             "PATH": f"{root / 'bin'}:/usr/bin:/bin",
             "VENV_DIR": str(root / "image-venv"),
             "HOME": str(root),
+            **settings,
         }
         subprocess.run(
             ["sh", "start_server.sh"], cwd=bundle, env=env, check=True, timeout=30
@@ -152,6 +153,36 @@ class TestStartScriptPicksTheVenv:
 
     def test_installs_third_party_packages_only(self, bundle: Path) -> None:
         calls = self._start(bundle)
+
+        actual = calls[0].split(" args=")[1]
+        expected = (
+            "sync --frozen --no-install-project --no-progress --color never --active"
+        )
+        assert actual == expected
+
+    def test_keeps_the_packages_the_image_built_itself(self, bundle: Path) -> None:
+        # GIVEN a FIPS image: it built cryptography itself and takes no wheel of it or of grpcio
+        site_packages = (
+            bundle.parent / "image-venv" / "lib" / "python3.15" / "site-packages"
+        )
+        (site_packages / "cryptography-50.0.2.dist-info").mkdir(parents=True)
+
+        # WHEN a bundle starts on it
+        calls = self._start(bundle, UV_NO_BINARY_PACKAGE="cryptography grpcio")
+
+        # THEN the sync leaves the image's cryptography alone, whatever the lock asks for,
+        # and is not told to skip grpcio, which the image does not hold
+        actual = calls[0].split(" args=")[1]
+        expected = (
+            "sync --frozen --no-install-project --no-progress --color never"
+            " --inexact --no-install-package cryptography --active"
+        )
+        assert actual == expected
+
+    def test_an_image_that_holds_none_of_them_is_synced_exactly(
+        self, bundle: Path
+    ) -> None:
+        calls = self._start(bundle, UV_NO_BINARY_PACKAGE="cryptography grpcio")
 
         actual = calls[0].split(" args=")[1]
         expected = (

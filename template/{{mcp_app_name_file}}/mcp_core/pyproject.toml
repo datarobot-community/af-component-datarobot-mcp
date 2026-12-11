@@ -12,7 +12,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "datarobot-genai-mcp"
-version = "0.1.0"
+version = "0.1.1"
 description = "DataRobot MCP server code: the drmcp, drmcpbase, drmcputils and drtools packages, maintained in the DataRobot MCP template"
 readme = "README.md"
 # 3.11.5: the first 3.11 the patched soupsieve (a cve-sync floor) supports.
@@ -92,6 +92,9 @@ drmcp-builtin = ["datarobot-genai-mcp[drmcp,drtools-datarobot]"]
 [project.scripts]
 # DataRobot's packaged MCP tools over stdio; needs the drmcp-builtin extra.
 datarobot-mcp = "datarobot_genai_mcp.drmcp.cli:main"
+# The same command under the package's name: the one `uvx` runs when its line names no
+# command, as in `uvx "datarobot-genai-mcp[drmcp-builtin] @ git+..."`.
+datarobot-genai-mcp = "datarobot_genai_mcp.drmcp.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/datarobot-community/datarobot-mcp-template"

@@ -48,6 +48,27 @@ async def my_custom_tool(
 - Return structured results when possible so downstream consumers can parse them easily.
 - Use descriptive tags to group related tools.
 
+### Say what a tool does to its data
+
+An MCP client can ask the user before it runs a tool, and it decides from two hints the tool gives: whether it only reads, and whether a write can change or remove something that already exists. Give both on the tool's decorator, as FastMCP's `annotations`:
+
+```python
+@dr_mcp_tool(
+    tags={"custom", "example"},
+    annotations={"readOnlyHint": False, "destructiveHint": True},
+)
+async def delete_report(...):
+    ...
+```
+
+| The tool | `readOnlyHint` | `destructiveHint` |
+|---|---|---|
+| Only reads: lists, fetches, searches | `True` | `False` |
+| Writes, but only adds something new: creates, uploads, starts a job | `False` | `False` |
+| Can change or remove something that exists: updates, overwrites, deletes, stops | `False` | `True` |
+
+A tool with several modes takes the hints of its strongest one. Without the hints, a client assumes the worst: not read-only, and possibly destructive. They are advice to the client and stop no call, so use scopes (below) for a tool that must be restricted. DataRobot's own tools all carry both hints.
+
 ### Restrict a tool with OAuth scopes
 
 Require OAuth scopes on a tool with `require_scopes` on its `@dr_mcp_tool` decorator:

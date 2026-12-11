@@ -58,6 +58,7 @@ logger = logging.getLogger(__name__)
         "and URLs (then datarobot_docs_fetch_page for full text). Not Confluence, not general web "
         "(tavily_search_web / perplexity_search)."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="DataRobot Docs — Search",
     description_ui="Search DataRobot documentation for relevant pages.",
 )
@@ -110,6 +111,7 @@ async def search_datarobot_agentic_docs(
         "(e.g. from search results) and need the page body as text. Not keyword search across the "
         "agentic docs index (search_datarobot_agentic_docs)."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="DataRobot Docs — Fetch page",
     description_ui="Retrieve the full text of a DataRobot documentation page by URL.",
 )

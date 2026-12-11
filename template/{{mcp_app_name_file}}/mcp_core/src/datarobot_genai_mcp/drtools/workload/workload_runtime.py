@@ -48,6 +48,7 @@ from datarobot_genai_mcp.drtools.workload.build_status import (
         "Example (update): workload_settings(workload_id='wkld-abc', "
         'runtime={"containerGroups": [{"name": "default", "replicaCount": 2}]})'
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": True},
     display_name="Workload — Settings",
     description_ui=(
         "Read or update a workload's runtime settings such as container groups, "
@@ -112,6 +113,7 @@ async def workload_settings(
         "workload_id='wkld-abc', artifact_id='art-xyz')\n"
         "Example (cancel): workload_artifact_replace(workload_id='wkld-abc', cancel=True)"
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": True},
     display_name="Workload — Replace artifact",
     description_ui=(
         "Read, create, or cancel a zero-downtime rolling replacement that swaps "

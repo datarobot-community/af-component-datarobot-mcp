@@ -45,6 +45,7 @@ from datarobot_genai_mcp.drtools.pagination import merge_pagination_metadata
         "Example (list): artifact_repository_get(search='my-registry', artifact_type='service')\n"
         "Example (get):  artifact_repository_get(repository_id='repo-abc123')"
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Artifact — Get repository",
     description_ui=(
         "Read artifact repositories: list them with type and filters, or get a "
@@ -114,6 +115,7 @@ async def artifact_repository_get(
         "or currently in use by a workload — those will cause a 409 conflict.\n\n"
         "Example: artifact_repository_delete(repository_id='repo-abc123')"
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": True},
     display_name="Artifact — Delete repository",
     description_ui=(
         "Permanently delete an artifact repository and cascade-delete its "

@@ -93,14 +93,41 @@ fi
 # ever built. Building one would fetch the build backend from the package index on every
 # start, which an air-gapped cluster cannot do, even when the venv already holds
 # everything else the lock asks for.
+# The packages this image built itself and holds: the ones named in UV_NO_BINARY_PACKAGE
+# that are installed in the venv. A FIPS image builds cryptography against its own OpenSSL
+# and sets that variable, so that no wheel of it, with its own OpenSSL, is ever installed.
+image_built_packages() {
+  for package in ${UV_NO_BINARY_PACKAGE:-}; do
+    dist_name="$(printf '%s' "${package}" | tr 'A-Z.-' 'a-z__')"
+    for dist_info in "${UV_PROJECT_ENVIRONMENT}"/lib/python*/site-packages/"${dist_name}"-*.dist-info; do
+      if [ -d "${dist_info}" ]; then
+        echo "${package}"
+        break
+      fi
+    done
+  done
+}
+
 run_uv_sync() {
   set -- --frozen --no-install-project --no-progress --color never
   # A project-local .venv is a developer's environment when this runs in a checkout:
   # keep what it has (the link to mcp_core, the dev tools). An image's venv is synced
   # exactly, so it holds what the lock says and nothing else.
-  if [ "${VENV_IS_PROJECT_LOCAL}" = "1" ]; then
+  inexact="${VENV_IS_PROJECT_LOCAL}"
+  # A package the image built itself stays as the image has it, whatever version the
+  # lock asks for: nothing here can build another one. --inexact is what keeps it, since
+  # an exact sync removes a package it is told not to install; the price is that a
+  # package the image holds and the lock no longer names stays too.
+  kept="$(image_built_packages)"
+  if [ -n "${kept}" ]; then
+    inexact=1
+  fi
+  if [ "${inexact}" = "1" ]; then
     set -- "$@" --inexact
   fi
+  for package in ${kept}; do
+    set -- "$@" --no-install-package "${package}"
+  done
   if [ -f "${UV_PROJECT_ENVIRONMENT}/bin/activate" ]; then
     set -- "$@" --active
   fi
@@ -116,14 +143,13 @@ until run_uv_sync; do
     echo "If this cluster cannot reach a package index: this bundle's uv.lock asks for a" >&2
     echo "package or a version the image does not hold. Lock the versions the image has," >&2
     echo "or build the environment from the app's Dockerfile, then redeploy." >&2
-    case "${UV_NO_BINARY_PACKAGE:-}" in
-      *cryptography*)
-        echo "If the error above is about building cryptography (or grpcio): this image has a" >&2
-        echo "FIPS build of it, and this bundle's uv.lock asks for another version. Lock the" >&2
-        echo "version the image has (or build the environment from the app's Dockerfile)," >&2
-        echo "then redeploy." >&2
-        ;;
-    esac
+    if [ -n "${UV_NO_BINARY_PACKAGE:-}" ]; then
+      echo "If the error above is about building a package (grpcio, for one): this image takes" >&2
+      echo "no ready-made wheel of ${UV_NO_BINARY_PACKAGE}, to keep their own" >&2
+      echo "non-FIPS OpenSSL out, and holds no build of the one this bundle's uv.lock asks" >&2
+      echo "for. A bundle that needs it cannot run on this image: build the environment" >&2
+      echo "from the app's Dockerfile, then redeploy." >&2
+    fi
     exit 1
   fi
   echo "uv sync failed (attempt ${attempt}/${max_attempts}); retrying in 5s..." >&2

@@ -48,6 +48,7 @@ from datarobot_genai_mcp.drtools.pagination import merge_pagination_metadata
         "Example (list): artifact_get(search='my-service', status='draft')\n"
         "Example (get):  artifact_get(artifact_id='art-abc123')"
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Artifact — Get",
     description_ui=(
         "Read artifacts (list them with status, type, and filters) or get a "
@@ -129,6 +130,7 @@ async def artifact_get(
         "'containerGroups': [{'containers': [{'name': 'main', 'imageUri': 'nginx:latest', "
         "'primary': true, 'port': 8080}]}]}})"
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": False},
     display_name="Artifact — Create",
     description_ui=(
         "Create a new draft artifact from a payload containing a name and a specification "
@@ -177,6 +179,7 @@ async def artifact_create(
         "artifact_action_run(action='lock').\n\n"
         "Example: artifact_update(artifact_id='art-abc', name='new-name')"
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": True},
     display_name="Artifact — Update",
     description_ui="Partially update a draft artifact's name, description, or specification.",
 )
@@ -237,6 +240,7 @@ async def artifact_update(
         "artifact_id='art-abc', action='clone', name='svc-v2')\n"
         "Example (delete): artifact_action_run(artifact_id='art-abc', action='delete')"
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": True},
     display_name="Artifact — Run action",
     description_ui=(
         "Run an action on an artifact: lock a draft, clone it under a new name, or delete it."

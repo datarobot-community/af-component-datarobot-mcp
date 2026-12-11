@@ -260,6 +260,7 @@ def _wait_for_new_vdb_deployment(
         "targets. Not predictive deployments (deployment_get_list), not AI Catalog datasets "
         "(catalog_list_datasets). Next step: vdb_query."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Vector Database — List",
     description_ui="List deployed vector database (VDB) deployments.",
 )
@@ -330,6 +331,7 @@ async def vdb_list(
         "Returns matched documents with metadata. Read-only. Not deployment metadata "
         "(deployment_get_info), not predictive scoring (predict_*)."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Vector Database — Query",
     description_ui="Run semantic search against a vector database deployment.",
 )
@@ -472,6 +474,7 @@ def _resolve_chunking_parameters(
         "until target_reached, then vdb_deploy. Not live deployments yet (vdb_list after deploy), "
         "not semantic search (vdb_query)."
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": False},
     display_name="Vector Database — Create",
     description_ui="Create a vector database from a catalog dataset in a use case.",
 )
@@ -563,6 +566,7 @@ async def vdb_create(
         "Example: vdb_get(vector_database_id='vdb-abc', target_status='completed')\n"
         "Example: vdb_get(deployment_id='dep-abc', target_status='active')"
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Vector Database — Get status",
     description_ui="Fetch vector database build or deployment launch status.",
 )
@@ -665,6 +669,7 @@ async def vdb_get(
         "target_status='active' until target_reached, then vdb_query. Not creating the vector "
         "database (vdb_create), not predictive model deployments (deployment_create_deployment)."
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": False},
     display_name="Vector Database — Deploy",
     description_ui="Deploy a vector database to create a live queryable deployment.",
 )

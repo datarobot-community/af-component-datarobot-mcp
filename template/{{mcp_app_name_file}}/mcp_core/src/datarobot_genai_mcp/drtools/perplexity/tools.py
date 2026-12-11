@@ -49,6 +49,7 @@ _PPLX_STRUCTURED = "https://docs.perplexity.ai/guides/structured-outputs"
         f"and max_tokens_per_page (1-{MAX_TOKENS_PER_PAGE}).\n\n"
         f"Reference: {_PPLX_SEARCH_GUIDE}"
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Perplexity — Search Web",
     description_ui=(
         "Search the public web and return ranked source URLs and snippets "
@@ -178,6 +179,7 @@ async def perplexity_search(
         "Pass json_schema for structured extraction.\n\n"
         f"Reference: {_PPLX_STRUCTURED}"
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Perplexity — Sonar answer",
     description_ui=(
         "Get a cited AI-generated answer or research report from Perplexity "

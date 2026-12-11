@@ -53,6 +53,7 @@ from datarobot_genai_mcp.drtools.workload.build_status import (
         "single known workload ID, not this.\n\n"
         "Example: workload_list(limit=50) or workload_list(search='my-app', limit=20)."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Workload — List",
     description_ui="List workloads with their ID, name, status, artifact, importance, and runtime.",
 )
@@ -107,6 +108,7 @@ async def workload_list(
         "Example: workload_get(workload_id='wkld-abc')\n"
         "Example (status check): workload_get(workload_id='wkld-abc', target_status='running')"
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Workload — Get",
     description_ui=(
         "Fetch a single workload's status, runtime, artifact, endpoint, creator, and timestamps."
@@ -174,6 +176,7 @@ async def workload_get(
         "Example (inline):   workload_create_payload_build(name='echo', artifact_name='echo', "
         "image_uri='hashicorp/http-echo:0.2.3', port=8080, cpu=1, memory_bytes=134217728)"
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Workload — Build create payload",
     description_ui=(
         "Build a valid `workload create` payload from an existing or inline "
@@ -323,6 +326,7 @@ async def workload_create_payload_build(
         "The payload must contain 'name' and exactly one of 'artifactId' or 'artifact'.\n\n"
         "Example: workload_create(payload=workload_create_payload_build(...)['payload'])"
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": False},
     display_name="Workload — Create",
     description_ui=(
         "Create a new workload from a payload containing a name and an artifact "
@@ -372,6 +376,7 @@ async def workload_create(
         "importance. Only supplied fields are changed. At least one field is required.\n\n"
         "Example: workload_update(workload_id='wkld-abc', name='new-name', importance='high')"
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": True},
     display_name="Workload — Update",
     description_ui="Partially update a workload's name, description, or importance.",
 )
@@ -430,6 +435,7 @@ _ACTION_TARGET_STATUS: dict[str, str] = {"start": "running", "stop": "stopped"}
         "workload_get(workload_id, target_status=...) yourself until target_reached.\n\n"
         "Example: workload_action_run(workload_id='wkld-abc', action='start')"
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": True},
     display_name="Workload — Run action",
     description_ui="Run a lifecycle action on a workload (start, stop, delete, or promote).",
 )
@@ -489,6 +495,7 @@ async def workload_action_run(
         "the bundle ID when creating or updating a workload.\n\n"
         "Example: workload_bundle_list()."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Workload — List bundles",
     description_ui=(
         "List available compute resource bundles with their CPU, memory, GPU type and VRAM details."

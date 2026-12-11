@@ -41,6 +41,7 @@ logger = logging.getLogger(__name__)
         "prediction rows (deployment_get_prediction_history), not scoring payloads "
         "(predict_* / deployment_get_info)."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Deployment — List",
     description_ui="List DataRobot deployments.",
 )
@@ -61,6 +62,7 @@ async def deployment_get_list() -> dict[str, Any]:
         "prediction contract, use deployment_get_info instead; for training leaderboard details, "
         "use modeling_get_modeldetails with project_id + model_id."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Deployment — Get model info",
     description_ui="Get the model record linked to a deployment (requires deployment ID).",
 )
@@ -88,6 +90,7 @@ async def deployment_get_model_info(
         "folder deploy (deploy_custom_model when enabled), not listing deployments "
         "(deployment_get_list)."
     ),
+    annotations={"readOnlyHint": False, "destructiveHint": False},
     display_name="Deployment — Create",
     description_ui="Create a new deployment from a trained leaderboard model.",
 )
@@ -211,6 +214,7 @@ async def deploy_custom_model(
         "new scores. For fresh scoring use predict_score_inline_realtime, "
         "predict_batch_predictions_from_dataset, predict_batch_predictions_from_partition, etc."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Deployment — Get prediction history",
     description_ui="Retrieve logged prediction history for a deployment.",
 )

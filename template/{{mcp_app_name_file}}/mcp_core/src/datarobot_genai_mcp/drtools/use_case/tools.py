@@ -39,6 +39,7 @@ logger = logging.getLogger(__name__)
         "not deployments alone "
         "(deployment_get_list)."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Use Cases — List",
     description_ui="List DataRobot Use Cases with optional name filter.",
 )
@@ -77,6 +78,7 @@ async def datarobot_usecases_list(
         "linked: datasets, deployments, and experiments as ID+name per case. Read-only. Not "
         "discovering use case IDs (datarobot_usecases_list), not Jira/Confluence content."
     ),
+    annotations={"readOnlyHint": True, "destructiveHint": False},
     display_name="Use Cases — List assets",
     description_ui="List datasets, deployments, and experiments linked to DataRobot Use Cases.",
 )
