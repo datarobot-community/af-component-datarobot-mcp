@@ -70,12 +70,8 @@ async def invoice_total(
 - The docstring and each `Annotated[...]` description are what the model reads to choose and call the tool. Make them specific.
 - Raise `ToolError` for a bad argument or an expected failure.
 - Give every tool tags. Scopes can be attached to a tag (see "Authentication").
-<<<<<<< component
-- Add a test in `{{ mcp_app_name_file }}/app/tests/` for every tool.
-=======
 - Say what the tool does to its data: `annotations={"readOnlyHint": True, "destructiveHint": False}` for a tool that only reads, both `False` for one that only adds something new, and `readOnlyHint` `False` with `destructiveHint` `True` for one that can change or remove something that exists. A client decides from these when to ask the user first.
-- Add a test in `dr_mcp/app/tests/` for every tool.
->>>>>>> recipe-release
+- Add a test in `{{ mcp_app_name_file }}/app/tests/` for every tool.
 
 To call DataRobot as the person who called the tool, not as the server:
 
